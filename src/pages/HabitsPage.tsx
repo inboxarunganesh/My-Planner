@@ -50,8 +50,8 @@ import { cn } from '../utils/cn'
 
 const HABIT_COLORS = [
   '#10B981',
-  '#2563EB',
-  '#0284C7',
+  '#163832',
+  '#235347',
   '#0D9488',
   '#F59E0B',
   '#E11D48',

@@ -39,7 +39,7 @@ type TaskView = 'kanban' | 'today' | 'upcoming' | 'all' | 'completed' | 'priorit
 
 const COLUMNS: Array<{ id: TaskStatus; title: string; color: string }> = [
   { id: 'todo', title: 'To Do', color: '#64748B' },
-  { id: 'in_progress', title: 'In Progress', color: '#2563EB' },
+  { id: 'in_progress', title: 'In Progress', color: '#235347' },
   { id: 'completed', title: 'Completed', color: '#10B981' },
 ]
 

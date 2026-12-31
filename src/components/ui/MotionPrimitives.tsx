@@ -247,7 +247,7 @@ export function PriorityBadge({ priority }: { priority: 'low' | 'medium' | 'high
   const styles: Record<string, string> = {
     urgent: 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/20',
     high: 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/20',
-    medium: 'bg-sky-500/12 text-sky-700 dark:text-sky-400 border-sky-500/20',
+    medium: 'bg-[#8EB69B]/20 text-[#163832] dark:text-[#DAF1DE] border-[#8EB69B]/40',
     low: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/18',
   }
   return (

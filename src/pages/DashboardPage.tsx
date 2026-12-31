@@ -996,7 +996,7 @@ export function DashboardPage() {
             <div>
               <label className="field-label">Color</label>
               <div className="flex flex-wrap gap-2">
-                {['#163832', '#235347', '#0F766E', '#D9A441', '#2563EB', '#C25638', '#9D3E5E'].map((c) => (
+                {['#163832', '#235347', '#0F766E', '#D9A441', '#5F8E72', '#C25638', '#9D3E5E'].map((c) => (
                   <button
                     key={c}
                     type="button"

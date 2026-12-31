@@ -14,7 +14,7 @@ export function ToastContainer() {
             t.variant === 'error' ? (
               <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
             ) : t.variant === 'info' ? (
-              <Info className="w-4 h-4 text-sky-500 shrink-0" />
+              <Info className="w-4 h-4 text-accent shrink-0" />
             ) : (
               <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
             )

@@ -36,7 +36,7 @@ import {
 import { PageTransition } from '../components/ui/MotionPrimitives'
 import { cn } from '../utils/cn'
 
-const CAT_COLORS = ['#2563EB', '#0F766E', '#0284C7', '#10B981', '#F59E0B', '#059669', '#EC4899', '#EF4444', '#475569']
+const CAT_COLORS = ['#163832', '#0F766E', '#235347', '#10B981', '#D9A441', '#059669', '#C25638', '#EF4444', '#475569']
 
 export function SettingsPage() {
   const { settings, updateSettings, toast, confirm } = useApp()
@@ -67,7 +67,7 @@ export function SettingsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [importMode, setImportMode] = useState<'replace' | 'merge'>('replace')
   const [newCatName, setNewCatName] = useState('')
-  const [newCatColor, setNewCatColor] = useState('#2563EB')
+  const [newCatColor, setNewCatColor] = useState('#163832')
   const [busy, setBusy] = useState(false)
 
   function handleProfileImage(file?: File) {

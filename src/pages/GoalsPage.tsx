@@ -35,7 +35,7 @@ const GOAL_CATEGORIES = [
   'Relationships',
   'Lifestyle',
 ]
-const GOAL_COLORS = ['#2563EB', '#0284C7', '#10B981', '#059669', '#0D9488', '#F59E0B', '#EC4899', '#EF4444']
+const GOAL_COLORS = ['#163832', '#235347', '#10B981', '#059669', '#0D9488', '#D9A441', '#C25638', '#9D3E5E']
 
 export function GoalsPage() {
   const { settings, toast, confirm } = useApp()
@@ -57,7 +57,7 @@ export function GoalsPage() {
     priority: 'high' as Priority,
     status: 'in_progress' as GoalStatus,
     progress: 0,
-    color: '#2563EB',
+    color: '#163832',
     notes: '',
     milestones: [] as Milestone[],
   })
@@ -103,7 +103,7 @@ export function GoalsPage() {
       priority: 'high',
       status: 'in_progress',
       progress: 0,
-      color: '#2563EB',
+      color: '#163832',
       notes: '',
       milestones: [],
     })

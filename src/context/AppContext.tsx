@@ -69,9 +69,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => mq.removeEventListener('change', listener)
   }, [])
 
-  const settings: AppSettings = user
-    ? data.settings
-    : { ...DEFAULT_SETTINGS, theme: localTheme }
+  const settings: AppSettings = useMemo(() => {
+    const base = user ? data.settings : { ...DEFAULT_SETTINGS, theme: localTheme }
+    return base.accentColor === 'cobalt' ? { ...base, accentColor: 'forest' } : base
+  }, [user, data.settings, localTheme])
 
   const resolvedTheme: 'light' | 'dark' =
     settings.theme === 'system' ? (systemPrefersDark ? 'dark' : 'light') : settings.theme

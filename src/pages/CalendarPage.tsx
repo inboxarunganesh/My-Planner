@@ -60,7 +60,7 @@ type CalView = 'year' | 'month' | 'week' | 'day' | 'agenda'
 
 const WEEKDAYS_MON = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const WEEKDAYS_SUN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const COLOR_SWATCHES = ['#2563EB', '#0F766E', '#0284C7', '#10B981', '#F59E0B', '#059669', '#EC4899', '#EF4444', '#475569']
+const COLOR_SWATCHES = ['#163832', '#0F766E', '#235347', '#10B981', '#D9A441', '#059669', '#C25638', '#EF4444', '#475569']
 
 export function CalendarPage() {
   const { settings, todayISO, toast, confirm } = useApp()
@@ -111,7 +111,7 @@ export function CalendarPage() {
     endTime: '10:00',
     allDay: false,
     categoryId: '',
-    color: '#2563EB',
+    color: '#163832',
     priority: 'medium' as Priority,
     recurrence: 'none' as Recurrence,
     recurrenceEndDate: '2027-12-31',
@@ -228,7 +228,7 @@ export function CalendarPage() {
       endTime: '10:00',
       allDay: false,
       categoryId: defaultCat?.id ?? '',
-      color: defaultCat?.color ?? '#2563EB',
+      color: defaultCat?.color ?? '#163832',
       priority: 'medium',
       recurrence: 'none',
       recurrenceEndDate: '2027-12-31',

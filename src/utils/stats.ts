@@ -260,7 +260,7 @@ export function triggerCelebration(intensity: 'subtle' | 'big' = 'subtle') {
         particleCount: 90,
         spread: 75,
         origin: { y: 0.65 },
-        colors: ['#2563EB', '#10B981', '#F59E0B', '#0EA5E9', '#EC4899'],
+        colors: ['#163832', '#10B981', '#D9A441', '#8EB69B', '#DAF1DE'],
       })
     } else {
       confetti({
@@ -268,7 +268,7 @@ export function triggerCelebration(intensity: 'subtle' | 'big' = 'subtle') {
         spread: 52,
         startVelocity: 26,
         origin: { y: 0.72 },
-        colors: ['#10B981', '#2563EB', '#34D399'],
+        colors: ['#10B981', '#163832', '#8EB69B'],
       })
     }
   }).catch(() => {
