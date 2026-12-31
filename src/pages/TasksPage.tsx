@@ -31,6 +31,8 @@ import { formatDateDisplay, formatTimeDisplay } from '../utils/dates'
 import { triggerCelebration } from '../utils/stats'
 import { EmptyState, PageTransition, PriorityBadge } from '../components/ui/MotionPrimitives'
 import { Modal } from '../components/ui/Modal'
+import { DatePicker } from '../components/ui/DatePicker'
+import { TimePicker } from '../components/ui/TimePicker'
 import { cn } from '../utils/cn'
 
 type TaskView = 'kanban' | 'today' | 'upcoming' | 'all' | 'completed' | 'priority' | 'calendar'
@@ -629,23 +631,20 @@ export function TasksPage() {
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
             />
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="col-span-2 sm:col-span-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
               <label className="field-label">Due Date</label>
-              <input
-                type="date"
-                className="field-input"
+              <DatePicker
                 value={form.dueDate}
-                onChange={(e) => setForm((f) => ({ ...f, dueDate: e.target.value }))}
+                allowClear
+                onChange={(iso) => setForm((f) => ({ ...f, dueDate: iso }))}
               />
             </div>
-            <div className="col-span-2 sm:col-span-2">
+            <div>
               <label className="field-label">Time (optional)</label>
-              <input
-                type="time"
-                className="field-input"
+              <TimePicker
                 value={form.dueTime}
-                onChange={(e) => setForm((f) => ({ ...f, dueTime: e.target.value }))}
+                onChange={(t) => setForm((f) => ({ ...f, dueTime: t }))}
               />
             </div>
           </div>

@@ -31,6 +31,7 @@ import { formatDateDisplay } from '../utils/dates'
 import { formatCurrency } from '../utils/stats'
 import { EmptyState, PageTransition, ProgressBar } from '../components/ui/MotionPrimitives'
 import { Modal } from '../components/ui/Modal'
+import { DatePicker } from '../components/ui/DatePicker'
 import { cn } from '../utils/cn'
 
 const EXPENSE_CATEGORIES = [
@@ -48,7 +49,7 @@ const EXPENSE_CATEGORIES = [
   'Other',
 ]
 const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Business', 'Dividends', 'Gift', 'Refund', 'Other']
-const PIE_COLORS = ['#2563EB', '#10B981', '#F59E0B', '#EF4444', '#0284C7', '#EC4899', '#0D9488', '#64748B']
+const PIE_COLORS = ['#163832', '#235347', '#3F7D68', '#8EB69B', '#D9A441', '#C25638', '#4A6FA5', '#64748B']
 
 export function FinancePage() {
   const { settings, todayISO, toast, confirm } = useApp()
@@ -304,8 +305,8 @@ export function FinancePage() {
                 <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
                 <Tooltip formatter={(val) => formatCurrency(Number(val), settings.currency)} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="Income" fill="#10B981" radius={[6, 6, 0, 0]} barSize={22} />
-                <Bar dataKey="Expenses" fill="#EF4444" radius={[6, 6, 0, 0]} barSize={22} />
+                <Bar dataKey="Income" fill="#163832" radius={[8, 8, 8, 8]} barSize={24} />
+                <Bar dataKey="Expenses" fill="#D9A441" radius={[8, 8, 8, 8]} barSize={24} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -570,11 +571,9 @@ export function FinancePage() {
             </div>
             <div>
               <label className="field-label">Date</label>
-              <input
-                type="date"
-                className="field-input"
+              <DatePicker
                 value={txForm.date}
-                onChange={(e) => setTxForm((f) => ({ ...f, date: e.target.value }))}
+                onChange={(iso) => setTxForm((f) => ({ ...f, date: iso }))}
               />
             </div>
           </div>

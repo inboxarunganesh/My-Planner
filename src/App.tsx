@@ -19,6 +19,9 @@ import { TasksPage } from './pages/TasksPage'
 import { NotesPage } from './pages/NotesPage'
 import { FinancePage } from './pages/FinancePage'
 import { AnalyticsPage } from './pages/AnalyticsPage'
+import { VisionBoardPage } from './pages/VisionBoardPage'
+import { CountdownsPage } from './pages/CountdownsPage'
+import { AchievementsPage } from './pages/AchievementsPage'
 import { SettingsPage } from './pages/SettingsPage'
 
 function ProtectedAppShell() {
@@ -28,7 +31,7 @@ function ProtectedAppShell() {
   return (
     <AppLayout>
       {error && (
-        <div className="mb-5 p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3">
+        <div className="mb-5 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span className="truncate">Sync error: {error}</span>
@@ -41,7 +44,7 @@ function ProtectedAppShell() {
 
       {loading ? (
         <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-text-secondary">
-          <div className="w-10 h-10 rounded-2xl accent-gradient flex items-center justify-center text-white font-display font-extrabold text-sm animate-pulse shadow-md">
+          <div className="w-11 h-11 rounded-2xl accent-gradient flex items-center justify-center text-[#DAF1DE] font-display font-extrabold text-sm animate-pulse shadow-md">
             27
           </div>
           <p className="text-sm font-medium">Syncing your 2027 planner…</p>
@@ -57,6 +60,9 @@ function ProtectedAppShell() {
             <Route path="/notes" element={<NotesPage />} />
             <Route path="/finance" element={<FinancePage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/vision-board" element={<VisionBoardPage />} />
+            <Route path="/countdowns" element={<CountdownsPage />} />
+            <Route path="/achievements" element={<AchievementsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

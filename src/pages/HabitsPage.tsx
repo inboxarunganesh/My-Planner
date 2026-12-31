@@ -45,6 +45,7 @@ import {
   ProgressBar,
 } from '../components/ui/MotionPrimitives'
 import { Modal, SlideOver } from '../components/ui/Modal'
+import { DatePicker } from '../components/ui/DatePicker'
 import { cn } from '../utils/cn'
 
 const HABIT_COLORS = [
@@ -310,10 +311,10 @@ export function HabitsPage() {
   const heatColor = (ratio: number) => {
     if (ratio < 0) return 'transparent'
     if (ratio === 0) return 'var(--bg-surface-muted)'
-    if (ratio < 0.25) return 'rgba(16, 185, 129, 0.25)'
-    if (ratio < 0.5) return 'rgba(16, 185, 129, 0.48)'
-    if (ratio < 0.8) return 'rgba(16, 185, 129, 0.72)'
-    return '#10B981'
+    if (ratio < 0.25) return 'rgba(142, 182, 155, 0.35)'
+    if (ratio < 0.5) return 'rgba(63, 125, 104, 0.55)'
+    if (ratio < 0.8) return 'rgba(35, 83, 71, 0.8)'
+    return '#163832'
   }
 
   return (
@@ -485,11 +486,10 @@ export function HabitsPage() {
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <input
-              type="date"
+            <DatePicker
               value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="field-input w-auto py-1 text-xs font-mono"
+              onChange={setSelectedDate}
+              className="w-[158px]"
             />
             <button
               onClick={() => setSelectedDate(format(addDays(parseISO(selectedDate), 1), 'yyyy-MM-dd'))}
@@ -739,7 +739,7 @@ export function HabitsPage() {
                     name === 'pct' ? [`${val}%`, 'Monthly Rate'] : [String(val), 'Check-ins']
                   }
                 />
-                <Bar dataKey="pct" fill="#10B981" radius={[6, 6, 0, 0]} barSize={22} />
+                <Bar dataKey="pct" fill="#163832" radius={[8, 8, 8, 8]} barSize={22} />
               </BarChart>
             </ResponsiveContainer>
           </div>

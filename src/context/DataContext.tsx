@@ -3,8 +3,10 @@ import { useAuth } from './AuthContext'
 import {
   clearAllCloudDataForUser,
   fetchAllUserData,
+  recordAchievementUnlock,
   removeBirthday,
   removeCategory,
+  removeCountdown,
   removeEvent,
   removeGoal,
   removeHabit,
@@ -13,9 +15,11 @@ import {
   removeReminder,
   removeTask,
   removeTransaction,
+  removeVisionItem,
   upsertBirthday,
   upsertBudget,
   upsertCategory,
+  upsertCountdown,
   upsertEvent,
   upsertGoal,
   upsertHabit,
@@ -25,6 +29,8 @@ import {
   upsertSettings,
   upsertTask,
   upsertTransaction,
+  upsertVisionItem,
+  upsertWeeklyReflection,
 } from '../db/supabaseRepository'
 import {
   DEFAULT_SETTINGS,
@@ -34,6 +40,7 @@ import {
   type Budget,
   type CalendarEvent,
   type Category,
+  type CountdownItem,
   type Goal,
   type Habit,
   type HabitLog,
@@ -41,11 +48,15 @@ import {
   type Reminder,
   type Task,
   type Transaction,
+  type UserAchievement,
+  type VisionItem,
+  type WeeklyReflection,
 } from '../types/models'
 
 interface DataContextValue {
   loading: boolean
   error: string | null
+  phase3Ready: boolean
   refresh: () => Promise<void>
 
   settings: AppSettings
@@ -60,6 +71,10 @@ interface DataContextValue {
   notes: Note[]
   transactions: Transaction[]
   budgets: Budget[]
+  visionItems: VisionItem[]
+  countdowns: CountdownItem[]
+  weeklyReflections: WeeklyReflection[]
+  achievements: UserAchievement[]
 
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>
   saveCategory: (cat: Category) => Promise<void>
@@ -83,6 +98,12 @@ interface DataContextValue {
   saveTransaction: (tx: Transaction) => Promise<void>
   deleteTransaction: (id: string) => Promise<void>
   saveBudget: (b: Budget) => Promise<void>
+  saveVisionItem: (item: VisionItem) => Promise<void>
+  deleteVisionItem: (id: string) => Promise<void>
+  saveCountdown: (c: CountdownItem) => Promise<void>
+  deleteCountdown: (id: string) => Promise<void>
+  saveWeeklyReflection: (wr: WeeklyReflection) => Promise<void>
+  unlockAchievement: (badgeKey: string) => Promise<void>
   clearAllData: () => Promise<void>
   importBackup: (payload: BackupPayload, mode: 'replace' | 'merge') => Promise<number>
 }
@@ -93,6 +114,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [phase3Ready, setPhase3Ready] = useState(true)
 
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
   const [categories, setCategories] = useState<Category[]>([])
@@ -106,6 +128,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [notes, setNotes] = useState<Note[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [budgets, setBudgets] = useState<Budget[]>([])
+  const [visionItems, setVisionItems] = useState<VisionItem[]>([])
+  const [countdowns, setCountdowns] = useState<CountdownItem[]>([])
+  const [weeklyReflections, setWeeklyReflections] = useState<WeeklyReflection[]>([])
+  const [achievements, setAchievements] = useState<UserAchievement[]>([])
 
   const resetLocalState = useCallback(() => {
     setSettings(DEFAULT_SETTINGS)
@@ -120,6 +146,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setNotes([])
     setTransactions([])
     setBudgets([])
+    setVisionItems([])
+    setCountdowns([])
+    setWeeklyReflections([])
+    setAchievements([])
+    setPhase3Ready(true)
     setError(null)
   }, [])
 
@@ -144,6 +175,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setNotes(data.notes)
       setTransactions(data.transactions)
       setBudgets(data.budgets)
+      setVisionItems(data.visionItems)
+      setCountdowns(data.countdowns)
+      setWeeklyReflections(data.weeklyReflections)
+      setAchievements(data.achievements)
+      setPhase3Ready(data.phase3Ready)
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to load your cloud data.'
       setError(msg)
@@ -410,6 +446,75 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [requireUser],
   )
 
+  const saveVisionItem = useCallback(
+    async (item: VisionItem) => {
+      const u = requireUser()
+      const saved = await upsertVisionItem(u.id, item)
+      setVisionItems((prev) => {
+        const exists = prev.some((x) => x.id === saved.id)
+        const next = exists ? prev.map((x) => (x.id === saved.id ? saved : x)) : [saved, ...prev]
+        return next.sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.sortOrder - b.sortOrder)
+      })
+    },
+    [requireUser],
+  )
+
+  const deleteVisionItem = useCallback(
+    async (id: string) => {
+      const u = requireUser()
+      await removeVisionItem(u.id, id)
+      setVisionItems((prev) => prev.filter((x) => x.id !== id))
+    },
+    [requireUser],
+  )
+
+  const saveCountdown = useCallback(
+    async (c: CountdownItem) => {
+      const u = requireUser()
+      const saved = await upsertCountdown(u.id, c)
+      setCountdowns((prev) => {
+        const exists = prev.some((x) => x.id === saved.id)
+        const next = exists ? prev.map((x) => (x.id === saved.id ? saved : x)) : [...prev, saved]
+        return next.sort((a, b) => a.targetDate.localeCompare(b.targetDate))
+      })
+    },
+    [requireUser],
+  )
+
+  const deleteCountdown = useCallback(
+    async (id: string) => {
+      const u = requireUser()
+      await removeCountdown(u.id, id)
+      setCountdowns((prev) => prev.filter((x) => x.id !== id))
+    },
+    [requireUser],
+  )
+
+  const saveWeeklyReflection = useCallback(
+    async (wr: WeeklyReflection) => {
+      const u = requireUser()
+      const saved = await upsertWeeklyReflection(u.id, wr)
+      setWeeklyReflections((prev) => {
+        const filtered = prev.filter((x) => x.weekStart !== saved.weekStart)
+        return [saved, ...filtered].sort((a, b) => b.weekStart.localeCompare(a.weekStart))
+      })
+    },
+    [requireUser],
+  )
+
+  const unlockAchievement = useCallback(
+    async (badgeKey: string) => {
+      const u = requireUser()
+      if (!phase3Ready) return
+      const saved = await recordAchievementUnlock(u.id, badgeKey)
+      setAchievements((prev) => {
+        if (prev.some((a) => a.badgeKey === saved.badgeKey)) return prev
+        return [...prev, saved]
+      })
+    },
+    [requireUser, phase3Ready],
+  )
+
   const clearAllData = useCallback(async () => {
     const u = requireUser()
     await clearAllCloudDataForUser(u.id)
@@ -423,6 +528,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setNotes([])
     setTransactions([])
     setBudgets([])
+    setVisionItems([])
+    setCountdowns([])
+    setWeeklyReflections([])
+    setAchievements([])
   }, [requireUser])
 
   const importBackup = useCallback(
@@ -492,17 +601,32 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         await upsertBudget(u.id, b)
         count += 1
       }
+      if (phase3Ready) {
+        for (const v of d.visionItems ?? []) {
+          await upsertVisionItem(u.id, v)
+          count += 1
+        }
+        for (const cd of d.countdowns ?? []) {
+          await upsertCountdown(u.id, cd)
+          count += 1
+        }
+        for (const wr of d.weeklyReflections ?? []) {
+          await upsertWeeklyReflection(u.id, wr)
+          count += 1
+        }
+      }
 
       await refresh()
       return count
     },
-    [requireUser, refresh],
+    [requireUser, refresh, phase3Ready],
   )
 
   const value = useMemo<DataContextValue>(
     () => ({
       loading,
       error,
+      phase3Ready,
       refresh,
       settings,
       categories,
@@ -516,6 +640,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       notes,
       transactions,
       budgets,
+      visionItems,
+      countdowns,
+      weeklyReflections,
+      achievements,
       updateSettings,
       saveCategory,
       deleteCategory,
@@ -538,12 +666,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveTransaction,
       deleteTransaction,
       saveBudget,
+      saveVisionItem,
+      deleteVisionItem,
+      saveCountdown,
+      deleteCountdown,
+      saveWeeklyReflection,
+      unlockAchievement,
       clearAllData,
       importBackup,
     }),
     [
       loading,
       error,
+      phase3Ready,
       refresh,
       settings,
       categories,
@@ -557,6 +692,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       notes,
       transactions,
       budgets,
+      visionItems,
+      countdowns,
+      weeklyReflections,
+      achievements,
       updateSettings,
       saveCategory,
       deleteCategory,
@@ -579,6 +718,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       saveTransaction,
       deleteTransaction,
       saveBudget,
+      saveVisionItem,
+      deleteVisionItem,
+      saveCountdown,
+      deleteCountdown,
+      saveWeeklyReflection,
+      unlockAchievement,
       clearAllData,
       importBackup,
     ],

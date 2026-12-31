@@ -6,7 +6,9 @@ import {
   BookOpenText,
   CalendarDays,
   CheckSquare,
+  Clock,
   Flame,
+  Image as ImageIcon,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -16,6 +18,7 @@ import {
   Settings,
   Sun,
   Target,
+  Trophy,
   Wallet,
   X,
 } from 'lucide-react'
@@ -24,7 +27,16 @@ import { useAuth } from '../../context/AuthContext'
 import { get2027Progress, getClockString } from '../../utils/dates'
 import { cn } from '../../utils/cn'
 
-const NAV_ITEMS = [
+import type { LucideIcon } from 'lucide-react'
+
+interface NavItem {
+  to: string
+  label: string
+  icon: LucideIcon
+  end?: boolean
+}
+
+const MENU_ITEMS: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays },
   { to: '/habits', label: 'Habits', icon: Flame },
@@ -33,8 +45,16 @@ const NAV_ITEMS = [
   { to: '/notes', label: 'Notes & Journal', icon: BookOpenText },
   { to: '/finance', label: 'Finance', icon: Wallet },
   { to: '/analytics', label: 'Analytics & Reviews', icon: BarChart3 },
+]
+
+const GROWTH_ITEMS: NavItem[] = [
+  { to: '/vision-board', label: 'Vision Board', icon: ImageIcon },
+  { to: '/countdowns', label: 'Countdowns', icon: Clock },
+  { to: '/achievements', label: 'Achievements', icon: Trophy },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
+
+const ALL_NAV_ITEMS: NavItem[] = [...MENU_ITEMS, ...GROWTH_ITEMS]
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const { settings, resolvedTheme, toggleTheme, todayISO, toast } = useApp()
@@ -67,17 +87,68 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const annual = get2027Progress(todayISO)
   const clockStr = getClockString(now, settings.timezone, settings.timeFormat)
   const activeItem =
-    NAV_ITEMS.find((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to))) ??
-    NAV_ITEMS[0]
+    ALL_NAV_ITEMS.find((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to))) ??
+    MENU_ITEMS[0]
+
+  const renderGroup = (
+    label: string,
+    items: typeof MENU_ITEMS,
+    isCollapsed: boolean,
+    isMobile: boolean,
+  ) => (
+    <div className="space-y-1">
+      {!isCollapsed && (
+        <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#8EB69B]/70">
+          {label}
+        </div>
+      )}
+      {items.map((item) => {
+        const Icon = item.icon
+        const isActive = item.end
+          ? location.pathname === item.to
+          : location.pathname.startsWith(item.to)
+        return (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            title={isCollapsed ? item.label : undefined}
+            className={cn(
+              'relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13.5px] font-medium transition-colors group',
+              isCollapsed && 'justify-center px-2',
+              isActive
+                ? 'text-[#051F20] font-bold'
+                : 'text-[#DAF1DE]/78 hover:text-white hover:bg-white/8',
+            )}
+          >
+            {isActive && (
+              <motion.div
+                layoutId={isMobile ? 'mobile-nav-pill' : 'desktop-nav-pill'}
+                transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                className="absolute inset-0 rounded-xl bg-[#DAF1DE] shadow-sm"
+              />
+            )}
+            <Icon
+              className={cn(
+                'w-[18px] h-[18px] relative z-10 shrink-0 transition-transform group-hover:scale-105',
+                isActive ? 'text-[#0B2B26]' : 'text-[#8EB69B] group-hover:text-[#DAF1DE]',
+              )}
+            />
+            {!isCollapsed && <span className="relative z-10 truncate">{item.label}</span>}
+          </NavLink>
+        )
+      })}
+    </div>
+  )
 
   const sidebarContent = (isMobile = false) => {
     const isCollapsed = collapsed && !isMobile
     return (
-      <div className="flex flex-col h-full select-none">
+      <div className="flex flex-col h-full select-none text-[#ECF5EE]">
         {/* Brand Header */}
         <div
           className={cn(
-            'h-16 flex items-center border-b border-border-subtle px-4 shrink-0',
+            'h-[72px] flex items-center border-b border-white/10 px-4 shrink-0',
             isCollapsed ? 'justify-center px-2' : 'justify-between',
           )}
         >
@@ -85,15 +156,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             onClick={() => navigate('/')}
             className="flex items-center gap-2.5 text-left group"
           >
-            <div className="w-8 h-8 rounded-xl accent-gradient flex items-center justify-center text-white font-display font-extrabold text-xs tracking-tight shadow-sm shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#DAF1DE] flex items-center justify-center text-[#051F20] font-display font-extrabold text-sm tracking-tight shadow-sm shrink-0">
               27
             </div>
             {!isCollapsed && (
               <div className="leading-tight">
-                <div className="font-display font-bold text-[15px] tracking-tight text-text-primary">
+                <div className="font-display font-bold text-[15px] tracking-tight text-white">
                   My 2027
                 </div>
-                <div className="text-[10px] font-medium text-text-muted tracking-wide uppercase">
+                <div className="text-[10px] font-semibold text-[#8EB69B] tracking-[0.12em] uppercase">
                   Life Planner
                 </div>
               </div>
@@ -103,7 +174,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           {!isMobile && !isCollapsed && (
             <button
               onClick={() => setCollapsed(true)}
-              className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-muted transition-colors"
+              className="p-1.5 rounded-lg text-[#8EB69B] hover:text-white hover:bg-white/10 transition-colors"
               title="Collapse sidebar"
               aria-label="Collapse sidebar"
             >
@@ -113,7 +184,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           {isMobile && (
             <button
               onClick={() => setMobileOpen(false)}
-              className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-muted"
+              className="p-1.5 rounded-lg text-[#8EB69B] hover:text-white hover:bg-white/10"
               aria-label="Close navigation"
             >
               <X className="w-4 h-4" />
@@ -121,75 +192,36 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           )}
         </div>
 
-        {/* Navigation Links */}
-        <nav className="flex-1 overflow-y-auto px-2.5 py-4 space-y-1" aria-label="Main navigation">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon
-            const isActive = item.end
-              ? location.pathname === item.to
-              : location.pathname.startsWith(item.to)
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                title={isCollapsed ? item.label : undefined}
-                className={cn(
-                  'relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13.5px] font-medium transition-colors group',
-                  isCollapsed && 'justify-center px-2',
-                  isActive
-                    ? 'text-accent font-semibold'
-                    : 'text-text-secondary hover:text-text-primary hover:bg-surface-muted/80',
-                )}
-              >
-                {isActive && (
-                  <motion.div
-                    layoutId={isMobile ? 'mobile-nav-pill' : 'desktop-nav-pill'}
-                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                    className="absolute inset-0 rounded-xl bg-accent-soft border border-accent-border/70"
-                  />
-                )}
-                <Icon
-                  className={cn(
-                    'w-[18px] h-[18px] relative z-10 shrink-0 transition-transform group-hover:scale-105',
-                    isActive ? 'text-accent' : 'text-text-muted group-hover:text-text-primary',
-                  )}
-                />
-                {!isCollapsed && <span className="relative z-10 truncate">{item.label}</span>}
-              </NavLink>
-            )
-          })}
+        {/* Grouped Navigation Links */}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Main navigation">
+          {renderGroup('Menu', MENU_ITEMS, isCollapsed, isMobile)}
+          {renderGroup('Growth & Tools', GROWTH_ITEMS, isCollapsed, isMobile)}
         </nav>
 
-        {/* Bottom 2027 Progress Mini-Card & Profile */}
-        <div className="p-3 border-t border-border-subtle space-y-2.5 shrink-0">
+        {/* Bottom 2027 Progress Card & Profile */}
+        <div className="p-3 border-t border-white/10 space-y-2.5 shrink-0">
           {!isCollapsed && (
-            <div className="rounded-xl p-3 bg-surface-muted/70 border border-border-subtle">
+            <div className="rounded-2xl p-3.5 bg-white/6 border border-white/10">
               <div className="flex items-center justify-between text-[11px] font-semibold mb-1.5">
-                <span className="text-text-secondary">
+                <span className="text-[#DAF1DE]/80">
                   {annual.status === 'upcoming' ? '2027 Countdown' : '2027 Progress'}
                 </span>
-                <span className="font-mono text-accent tabular-nums">
-                  {annual.status === 'upcoming'
-                    ? `${annual.daysUntilStart}d`
-                    : `${annual.percent}%`}
+                <span className="font-mono text-[#D9A441] tabular-nums font-bold">
+                  {annual.status === 'upcoming' ? `${annual.daysUntilStart}d` : `${annual.percent}%`}
                 </span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-border-subtle overflow-hidden">
+              <div className="h-1.5 w-full rounded-full bg-white/12 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-accent transition-all duration-700"
+                  className="h-full rounded-full bg-gradient-to-r from-[#8EB69B] to-[#D9A441] transition-all duration-700"
                   style={{
-                    width:
-                      annual.status === 'upcoming'
-                        ? '4%'
-                        : `${Math.max(2, annual.percent)}%`,
+                    width: annual.status === 'upcoming' ? '6%' : `${Math.max(3, annual.percent)}%`,
                   }}
                 />
               </div>
-              <div className="text-[10.5px] text-text-muted mt-1.5">
+              <div className="text-[10.5px] text-[#8EB69B] mt-1.5">
                 {annual.status === 'upcoming'
-                  ? `Starts Jan 1, 2027 (${annual.daysUntilStart} ${annual.daysUntilStart === 1 ? 'day' : 'days'})`
-                  : `${annual.daysElapsed} of ${annual.totalDays} days elapsed`}
+                  ? `Starts Jan 1, 2027 (${annual.daysUntilStart}d)`
+                  : `Day ${annual.daysElapsed} of ${annual.totalDays}`}
               </div>
             </div>
           )}
@@ -198,7 +230,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="flex flex-col items-center gap-1.5">
               <button
                 onClick={() => void handleSignOut()}
-                className="w-full flex items-center justify-center p-2 rounded-xl text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                className="w-full flex items-center justify-center p-2 rounded-xl text-[#8EB69B] hover:text-rose-300 hover:bg-rose-500/15 transition-colors"
                 title="Sign out"
                 aria-label="Sign out"
               >
@@ -206,7 +238,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </button>
               <button
                 onClick={() => setCollapsed(false)}
-                className="w-full flex items-center justify-center p-2 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-muted transition-colors"
+                className="w-full flex items-center justify-center p-2 rounded-xl text-[#8EB69B] hover:text-white hover:bg-white/10 transition-colors"
                 title="Expand sidebar"
                 aria-label="Expand sidebar"
               >
@@ -217,31 +249,31 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-1">
               <button
                 onClick={() => navigate('/settings')}
-                className="flex-1 min-w-0 flex items-center gap-2.5 p-2 rounded-xl hover:bg-surface-muted transition-colors text-left"
+                className="flex-1 min-w-0 flex items-center gap-2.5 p-2 rounded-xl hover:bg-white/8 transition-colors text-left"
               >
                 {settings.profileImage ? (
                   <img
                     src={settings.profileImage}
                     alt={settings.profileName}
-                    className="w-8 h-8 rounded-full object-cover border border-border-subtle shrink-0"
+                    className="w-8 h-8 rounded-full object-cover border border-white/20 shrink-0"
                   />
                 ) : (
-                  <div className="w-8 h-8 rounded-full bg-accent-soft text-accent font-bold text-xs flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-[#8EB69B]/25 text-[#DAF1DE] font-bold text-xs flex items-center justify-center shrink-0">
                     {(settings.profileName || user?.email || 'U').slice(0, 1).toUpperCase()}
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold text-text-primary truncate">
+                  <div className="text-xs font-semibold text-white truncate">
                     {settings.profileName || 'Personal'}
                   </div>
-                  <div className="text-[10.5px] text-text-muted truncate">
+                  <div className="text-[10.5px] text-[#8EB69B] truncate">
                     {user?.email || settings.timezone}
                   </div>
                 </div>
               </button>
               <button
                 onClick={() => void handleSignOut()}
-                className="p-2 rounded-xl text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors shrink-0"
+                className="p-2 rounded-xl text-[#8EB69B] hover:text-rose-300 hover:bg-rose-500/15 transition-colors shrink-0"
                 title="Sign out"
                 aria-label="Sign out"
               >
@@ -256,13 +288,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex bg-canvas text-text-primary">
-      {/* Desktop Collapsible Sidebar */}
+      {/* Desktop Deep Forest Sidebar */}
       <aside
         className={cn(
-          'hidden lg:block sticky top-0 h-screen shrink-0 border-r border-border-subtle transition-[width] duration-200 ease-out z-30',
-          collapsed ? 'w-[72px]' : 'w-[248px]',
+          'hidden lg:block sticky top-0 h-screen shrink-0 transition-[width] duration-200 ease-out z-30 shadow-xl',
+          collapsed ? 'w-[76px]' : 'w-[258px]',
         )}
-        style={{ backgroundColor: 'var(--bg-sidebar)' }}
+        style={{
+          background: 'linear-gradient(180deg, var(--bg-sidebar) 0%, var(--bg-sidebar-deep) 100%)',
+        }}
       >
         {sidebarContent(false)}
       </aside>
@@ -276,15 +310,17 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileOpen(false)}
-              className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
+              className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
             />
             <motion.aside
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-              className="relative z-10 w-[264px] h-full border-r border-border-strong shadow-2xl"
-              style={{ backgroundColor: 'var(--bg-sidebar)' }}
+              className="relative z-10 w-[268px] h-full shadow-2xl"
+              style={{
+                background: 'linear-gradient(180deg, var(--bg-sidebar) 0%, var(--bg-sidebar-deep) 100%)',
+              }}
             >
               {sidebarContent(true)}
             </motion.aside>
@@ -295,7 +331,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Glass Header */}
-        <header className="sticky top-0 z-20 h-16 glass-header flex items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 shrink-0">
+        <header className="sticky top-0 z-20 h-[72px] glass-header flex items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setMobileOpen(true)}
@@ -304,19 +340,19 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="font-display font-bold text-[15px] sm:text-base text-text-primary truncate">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="font-display font-bold text-base sm:text-lg text-text-primary truncate tracking-tight">
                 {activeItem.label}
               </span>
-              <span className="hidden sm:inline-block text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-surface-muted text-text-muted border border-border-subtle">
+              <span className="hidden sm:inline-block text-[10.5px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-accent-soft text-accent border border-accent-border">
                 IST
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <div
-              className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface border border-border-subtle font-mono text-xs font-medium text-text-secondary tabular-nums shadow-xs"
+              className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-border-subtle font-mono text-xs font-semibold text-text-secondary tabular-nums shadow-xs"
               title={`Current time in ${settings.timezone}`}
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -325,14 +361,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
             <button
               onClick={() => void toggleTheme()}
-              className="p-2 rounded-xl bg-surface border border-border-subtle text-text-secondary hover:text-text-primary hover:bg-surface-muted transition-all active:scale-95"
+              className="p-2.5 rounded-full bg-surface border border-border-subtle text-text-secondary hover:text-text-primary hover:bg-surface-muted transition-all active:scale-95 shadow-xs"
               title={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} mode`}
               aria-label={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} mode`}
             >
               {resolvedTheme === 'dark' ? (
-                <Sun className="w-4 h-4 text-amber-400" />
+                <Sun className="w-4 h-4 text-[#E5B85B]" />
               ) : (
-                <Moon className="w-4 h-4" />
+                <Moon className="w-4 h-4 text-[#163832]" />
               )}
             </button>
           </div>

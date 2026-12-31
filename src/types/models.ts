@@ -13,6 +13,25 @@ export type ThemeMode = 'light' | 'dark' | 'system'
 export type CurrencyCode = 'INR' | 'USD' | 'EUR' | 'GBP'
 export type DateFormatOption = 'DD MMM YYYY' | 'MMM DD, YYYY' | 'DD/MM/YYYY' | 'YYYY-MM-DD'
 
+export type VisionCategory =
+  | 'Career'
+  | 'Finance'
+  | 'Travel'
+  | 'Health'
+  | 'Personal'
+  | 'Relationships'
+  | 'Lifestyle'
+  | 'Learning'
+
+export type CountdownCategory =
+  | 'Milestone'
+  | 'Interview'
+  | 'Exam'
+  | 'Birthday'
+  | 'Deadline'
+  | 'Travel'
+  | 'Personal'
+
 export interface Category {
   id: string
   name: string
@@ -191,6 +210,57 @@ export interface Budget {
   limitAmount: number
 }
 
+export interface VisionItem {
+  id: string
+  title: string
+  description: string
+  category: VisionCategory
+  imageUrl?: string
+  targetDate?: string
+  color: string
+  whyStatement: string
+  pinned: boolean
+  achieved: boolean
+  sortOrder: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CountdownItem {
+  id: string
+  title: string
+  description: string
+  category: CountdownCategory
+  startDate: string // YYYY-MM-DD
+  targetDate: string // YYYY-MM-DD
+  targetTime?: string // HH:mm
+  color: string
+  icon: string
+  pinned: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface WeeklyReflection {
+  id: string
+  weekStart: string // YYYY-MM-DD (Monday or Sunday)
+  weekEnd: string // YYYY-MM-DD
+  wins: string
+  missedHabitsNote: string
+  lessons: string
+  nextWeekPlan: string
+  rating?: number // 1..5
+  completed: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface UserAchievement {
+  id: string
+  badgeKey: string
+  unlockedAt: string
+}
+
 export interface AppSettings {
   id: 'user_settings'
   profileName: string
@@ -224,6 +294,9 @@ export interface BackupPayload {
     transactions: Transaction[]
     budgets: Budget[]
     settings: AppSettings[]
+    visionItems?: VisionItem[]
+    countdowns?: CountdownItem[]
+    weeklyReflections?: WeeklyReflection[]
   }
 }
 
@@ -240,74 +313,74 @@ export interface AccentPreset {
 
 export const ACCENT_PRESETS: AccentPreset[] = [
   {
-    id: 'cobalt',
-    label: 'Cobalt',
-    light: '#2563EB',
-    lightHover: '#1D4ED8',
-    lightRgb: '37, 99, 235',
-    dark: '#4F8BFF',
-    darkHover: '#6BA0FF',
-    darkRgb: '79, 139, 255',
+    id: 'forest',
+    label: 'Botanical Forest',
+    light: '#163832',
+    lightHover: '#235347',
+    lightRgb: '22, 56, 50',
+    dark: '#6EE7B7',
+    darkHover: '#8EB69B',
+    darkRgb: '110, 231, 183',
   },
   {
     id: 'emerald',
     label: 'Emerald',
-    light: '#059669',
-    lightHover: '#047857',
-    lightRgb: '5, 150, 105',
-    dark: '#10B981',
-    darkHover: '#34D399',
-    darkRgb: '16, 185, 129',
+    light: '#1B6B50',
+    lightHover: '#14533E',
+    lightRgb: '27, 107, 80',
+    dark: '#34D399',
+    darkHover: '#6EE7B7',
+    darkRgb: '52, 211, 153',
   },
   {
     id: 'teal',
     label: 'Ocean Teal',
-    light: '#0D9488',
-    lightHover: '#0F766E',
-    lightRgb: '13, 148, 136',
-    dark: '#14B8A6',
-    darkHover: '#2DD4BF',
-    darkRgb: '20, 184, 166',
+    light: '#0F766E',
+    lightHover: '#0D5E57',
+    lightRgb: '15, 118, 110',
+    dark: '#2DD4BF',
+    darkHover: '#5EEAD4',
+    darkRgb: '45, 212, 191',
   },
   {
-    id: 'amber',
-    label: 'Amber',
-    light: '#D97706',
-    lightHover: '#B45309',
-    lightRgb: '217, 119, 6',
-    dark: '#F59E0B',
-    darkHover: '#FBBF24',
-    darkRgb: '245, 158, 11',
+    id: 'gold',
+    label: 'Warm Amber',
+    light: '#B58122',
+    lightHover: '#96691A',
+    lightRgb: '181, 129, 34',
+    dark: '#E5B85B',
+    darkHover: '#F0CA7A',
+    darkRgb: '229, 184, 91',
+  },
+  {
+    id: 'cobalt',
+    label: 'Slate Blue',
+    light: '#2563EB',
+    lightHover: '#1D4ED8',
+    lightRgb: '37, 99, 235',
+    dark: '#60A5FA',
+    darkHover: '#93C5FD',
+    darkRgb: '96, 165, 250',
   },
   {
     id: 'coral',
-    label: 'Coral',
-    light: '#EA580C',
-    lightHover: '#C2410C',
-    lightRgb: '234, 88, 12',
+    label: 'Terracotta',
+    light: '#C25638',
+    lightHover: '#A3442A',
+    lightRgb: '194, 86, 56',
     dark: '#FB923C',
     darkHover: '#FDBA74',
     darkRgb: '251, 146, 60',
   },
   {
-    id: 'rose',
-    label: 'Rose',
-    light: '#E11D48',
-    lightHover: '#BE123C',
-    lightRgb: '225, 29, 72',
-    dark: '#F43F5E',
-    darkHover: '#FB7185',
-    darkRgb: '244, 63, 94',
-  },
-  {
     id: 'slate',
     label: 'Graphite',
-    light: '#334155',
-    lightHover: '#1E293B',
-    lightRgb: '51, 65, 85',
-    dark: '#94A3B8',
-    darkHover: '#CBD5E1',
-    darkRgb: '148, 163, 184',
+    light: '#2F3A3A',
+    lightHover: '#1F2828',
+    lightRgb: '47, 58, 58',
+    dark: '#9FB3AE',
+    darkHover: '#C2D1CD',
+    darkRgb: '159, 179, 174',
   },
 ]
 
@@ -315,7 +388,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   id: 'user_settings',
   profileName: 'Arun',
   theme: 'light',
-  accentColor: 'cobalt',
+  accentColor: 'forest',
   weekStartsOn: 1,
   dateFormat: 'DD MMM YYYY',
   timeFormat: '12h',

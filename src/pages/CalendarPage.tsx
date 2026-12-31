@@ -51,6 +51,8 @@ import {
 } from '../utils/dates'
 import { EmptyState, PageTransition, PriorityBadge } from '../components/ui/MotionPrimitives'
 import { Modal } from '../components/ui/Modal'
+import { DatePicker } from '../components/ui/DatePicker'
+import { TimePicker } from '../components/ui/TimePicker'
 import { cn } from '../utils/cn'
 
 type MainTab = 'calendar' | 'birthdays' | 'reminders'
@@ -1319,26 +1321,22 @@ export function CalendarPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="field-label">Start Date</label>
-              <input
-                type="date"
-                className="field-input"
+              <DatePicker
                 value={evForm.startDate}
-                onChange={(e) =>
+                onChange={(iso) =>
                   setEvForm((f) => ({
                     ...f,
-                    startDate: e.target.value,
-                    endDate: f.endDate < e.target.value ? e.target.value : f.endDate,
+                    startDate: iso,
+                    endDate: f.endDate < iso ? iso : f.endDate,
                   }))
                 }
               />
             </div>
             <div>
               <label className="field-label">End Date</label>
-              <input
-                type="date"
-                className="field-input"
+              <DatePicker
                 value={evForm.endDate}
-                onChange={(e) => setEvForm((f) => ({ ...f, endDate: e.target.value }))}
+                onChange={(iso) => setEvForm((f) => ({ ...f, endDate: iso }))}
               />
             </div>
           </div>
@@ -1357,20 +1355,18 @@ export function CalendarPage() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="field-label">Start Time</label>
-                <input
-                  type="time"
-                  className="field-input"
+                <TimePicker
                   value={evForm.startTime}
-                  onChange={(e) => setEvForm((f) => ({ ...f, startTime: e.target.value }))}
+                  allowClear={false}
+                  onChange={(t) => setEvForm((f) => ({ ...f, startTime: t }))}
                 />
               </div>
               <div>
                 <label className="field-label">End Time</label>
-                <input
-                  type="time"
-                  className="field-input"
+                <TimePicker
                   value={evForm.endTime}
-                  onChange={(e) => setEvForm((f) => ({ ...f, endTime: e.target.value }))}
+                  allowClear={false}
+                  onChange={(t) => setEvForm((f) => ({ ...f, endTime: t }))}
                 />
               </div>
             </div>
@@ -1432,11 +1428,9 @@ export function CalendarPage() {
             {evForm.recurrence !== 'none' && (
               <div>
                 <label className="field-label">Repeat Until</label>
-                <input
-                  type="date"
-                  className="field-input"
+                <DatePicker
                   value={evForm.recurrenceEndDate}
-                  onChange={(e) => setEvForm((f) => ({ ...f, recurrenceEndDate: e.target.value }))}
+                  onChange={(iso) => setEvForm((f) => ({ ...f, recurrenceEndDate: iso }))}
                 />
               </div>
             )}
@@ -1522,11 +1516,11 @@ export function CalendarPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="field-label">Birth Date</label>
-              <input
-                type="date"
-                className="field-input"
+              <DatePicker
                 value={bdForm.birthDate}
-                onChange={(e) => setBdForm((f) => ({ ...f, birthDate: e.target.value }))}
+                minYear={1920}
+                maxYear={2030}
+                onChange={(iso) => setBdForm((f) => ({ ...f, birthDate: iso }))}
               />
             </div>
             <div>
@@ -1616,23 +1610,19 @@ export function CalendarPage() {
               onChange={(e) => setRemForm((f) => ({ ...f, title: e.target.value }))}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="field-label">Due Date</label>
-              <input
-                type="date"
-                className="field-input"
+              <DatePicker
                 value={remForm.dueDate}
-                onChange={(e) => setRemForm((f) => ({ ...f, dueDate: e.target.value }))}
+                onChange={(iso) => setRemForm((f) => ({ ...f, dueDate: iso }))}
               />
             </div>
             <div>
-              <label className="field-label">Time</label>
-              <input
-                type="time"
-                className="field-input"
+              <label className="field-label">Reminder Time</label>
+              <TimePicker
                 value={remForm.dueTime}
-                onChange={(e) => setRemForm((f) => ({ ...f, dueTime: e.target.value }))}
+                onChange={(t) => setRemForm((f) => ({ ...f, dueTime: t }))}
               />
             </div>
           </div>

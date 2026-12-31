@@ -49,7 +49,7 @@ export function Modal({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-[#051F20]/45 backdrop-blur-[4px]"
           />
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 12 }}
@@ -57,11 +57,11 @@ export function Modal({
             exit={{ opacity: 0, scale: 0.97, y: 8 }}
             transition={{ type: 'spring', stiffness: 420, damping: 32 }}
             className={cn(
-              'relative z-10 w-full rounded-2xl bg-surface border border-border-strong shadow-2xl flex flex-col max-h-[90vh]',
+              'relative z-10 w-full rounded-[24px] bg-surface border border-border-strong shadow-2xl flex flex-col max-h-[90vh]',
               maxWidth,
             )}
           >
-            <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-border-subtle shrink-0">
+            <div className="flex items-start justify-between gap-4 px-6 py-4.5 border-b border-border-subtle shrink-0">
               <div>
                 <h2 className="text-lg font-bold text-text-primary tracking-tight">{title}</h2>
                 {subtitle && <p className="text-xs text-text-secondary mt-0.5">{subtitle}</p>}
@@ -69,14 +69,14 @@ export function Modal({
               <button
                 onClick={onClose}
                 aria-label="Close modal"
-                className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-muted transition-colors"
+                className="p-1.5 rounded-full text-text-muted hover:text-text-primary hover:bg-surface-muted transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="px-6 py-5 overflow-y-auto flex-1">{children}</div>
             {footer && (
-              <div className="px-6 py-3.5 border-t border-border-subtle flex items-center justify-end gap-2.5 shrink-0 bg-surface-muted/40 rounded-b-2xl">
+              <div className="px-6 py-3.5 border-t border-border-subtle flex items-center justify-end gap-2.5 shrink-0 bg-surface-muted/40 rounded-b-[24px]">
                 {footer}
               </div>
             )}

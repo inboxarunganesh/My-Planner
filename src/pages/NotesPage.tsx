@@ -24,6 +24,7 @@ import { useApp } from '../context/AppContext'
 import type { DailyReflection, MoodType, Note } from '../types/models'
 import { formatDateDisplay } from '../utils/dates'
 import { EmptyState, PageTransition } from '../components/ui/MotionPrimitives'
+import { DatePicker } from '../components/ui/DatePicker'
 import { cn } from '../utils/cn'
 
 const MOODS: Array<{ id: MoodType; label: string; emoji: string }> = [
@@ -386,14 +387,13 @@ export function NotesPage() {
                     <option value="journal">Daily Journal</option>
                     <option value="note">Note</option>
                   </select>
-                  <input
-                    type="date"
+                  <DatePicker
                     value={date}
-                    onChange={(e) => {
-                      setDate(e.target.value)
+                    onChange={(iso) => {
+                      setDate(iso)
                       setDirty(true)
                     }}
-                    className="field-input w-auto py-1 text-xs font-mono"
+                    className="w-[158px]"
                   />
                 </div>
                 <div className="flex items-center gap-1.5">

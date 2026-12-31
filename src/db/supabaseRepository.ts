@@ -6,6 +6,7 @@ import {
   type Budget,
   type CalendarEvent,
   type Category,
+  type CountdownItem,
   type Goal,
   type Habit,
   type HabitLog,
@@ -15,6 +16,9 @@ import {
   type Subtask,
   type Task,
   type Transaction,
+  type UserAchievement,
+  type VisionItem,
+  type WeeklyReflection,
 } from '../types/models'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -53,6 +57,11 @@ export interface AllUserData {
   notes: Note[]
   transactions: Transaction[]
   budgets: Budget[]
+  visionItems: VisionItem[]
+  countdowns: CountdownItem[]
+  weeklyReflections: WeeklyReflection[]
+  achievements: UserAchievement[]
+  phase3Ready: boolean
 }
 
 export async function fetchAllUserData(userId: string): Promise<AllUserData> {
@@ -331,6 +340,67 @@ export async function fetchAllUserData(userId: string): Promise<AllUserData> {
     limitAmount: Number(r.limit_amount),
   }))
 
+  // Phase 3 optional tables (gracefully handle before Migration 3 is executed)
+  const [visRes, cdRes, wrRes, achRes] = await Promise.all([
+    supabase.from('vision_items').select('*').eq('user_id', userId).order('pinned', { ascending: false }).order('sort_order', { ascending: true }),
+    supabase.from('countdowns').select('*').eq('user_id', userId).order('target_date', { ascending: true }),
+    supabase.from('weekly_reflections').select('*').eq('user_id', userId).order('week_start', { ascending: false }),
+    supabase.from('user_achievements').select('*').eq('user_id', userId),
+  ])
+
+  const phase3Ready = !visRes.error && !cdRes.error && !wrRes.error && !achRes.error
+
+  const visionItems: VisionItem[] = (visRes.data ?? []).map((r) => ({
+    id: r.id,
+    title: r.title,
+    description: r.description ?? '',
+    category: r.category,
+    imageUrl: r.image_url ?? undefined,
+    targetDate: r.target_date ?? undefined,
+    color: r.color,
+    whyStatement: r.why_statement ?? '',
+    pinned: r.pinned,
+    achieved: r.achieved,
+    sortOrder: r.sort_order,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }))
+
+  const countdowns: CountdownItem[] = (cdRes.data ?? []).map((r) => ({
+    id: r.id,
+    title: r.title,
+    description: r.description ?? '',
+    category: r.category,
+    startDate: r.start_date,
+    targetDate: r.target_date,
+    targetTime: normTime(r.target_time),
+    color: r.color,
+    icon: r.icon,
+    pinned: r.pinned,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }))
+
+  const weeklyReflections: WeeklyReflection[] = (wrRes.data ?? []).map((r) => ({
+    id: r.id,
+    weekStart: r.week_start,
+    weekEnd: r.week_end,
+    wins: r.wins ?? '',
+    missedHabitsNote: r.missed_habits_note ?? '',
+    lessons: r.lessons ?? '',
+    nextWeekPlan: r.next_week_plan ?? '',
+    rating: r.rating ?? undefined,
+    completed: r.completed,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }))
+
+  const achievements: UserAchievement[] = (achRes.data ?? []).map((r) => ({
+    id: r.id,
+    badgeKey: r.badge_key,
+    unlockedAt: r.unlocked_at,
+  }))
+
   return {
     settings,
     categories,
@@ -344,6 +414,11 @@ export async function fetchAllUserData(userId: string): Promise<AllUserData> {
     notes,
     transactions,
     budgets,
+    visionItems,
+    countdowns,
+    weeklyReflections,
+    achievements,
+    phase3Ready,
   }
 }
 
@@ -671,7 +746,14 @@ export async function upsertGoal(userId: string, g: Goal): Promise<Goal> {
     )
     .select()
     .single()
-  if (error) throw new Error(error.message)
+  if (error) {
+    if (error.code === '42P17' || error.message.toLowerCase().includes('infinite recursion')) {
+      throw new Error(
+        'Database policy update required: please run supabase/migrations/20261231000003_phase3_features_and_goal_rls_fix.sql in your Supabase SQL Editor to fix the goals RLS recursion.',
+      )
+    }
+    throw new Error(error.message)
+  }
 
   // Sync milestones safely: upsert current list & delete removed ones
   const { data: existingMs } = await supabase
@@ -1009,6 +1091,159 @@ export async function upsertBudget(userId: string, b: Budget): Promise<Budget> {
   }
 }
 
+export async function upsertVisionItem(userId: string, item: VisionItem): Promise<VisionItem> {
+  const id = isUuid(item.id) ? item.id : newUuid()
+  const { data, error } = await supabase
+    .from('vision_items')
+    .upsert(
+      {
+        id,
+        user_id: userId,
+        title: item.title,
+        description: item.description,
+        category: item.category,
+        image_url: item.imageUrl ?? null,
+        target_date: item.targetDate ?? null,
+        color: item.color,
+        why_statement: item.whyStatement,
+        pinned: item.pinned,
+        achieved: item.achieved,
+        sort_order: item.sortOrder,
+      },
+      { onConflict: 'id' },
+    )
+    .select()
+    .single()
+  if (error) throw new Error(error.message)
+  return {
+    id: data.id,
+    title: data.title,
+    description: data.description ?? '',
+    category: data.category,
+    imageUrl: data.image_url ?? undefined,
+    targetDate: data.target_date ?? undefined,
+    color: data.color,
+    whyStatement: data.why_statement ?? '',
+    pinned: data.pinned,
+    achieved: data.achieved,
+    sortOrder: data.sort_order,
+    createdAt: data.created_at,
+    updatedAt: data.updated_at,
+  }
+}
+
+export async function removeVisionItem(userId: string, id: string): Promise<void> {
+  const { error } = await supabase.from('vision_items').delete().eq('id', id).eq('user_id', userId)
+  if (error) throw new Error(error.message)
+}
+
+export async function upsertCountdown(userId: string, c: CountdownItem): Promise<CountdownItem> {
+  const id = isUuid(c.id) ? c.id : newUuid()
+  const { data, error } = await supabase
+    .from('countdowns')
+    .upsert(
+      {
+        id,
+        user_id: userId,
+        title: c.title,
+        description: c.description,
+        category: c.category,
+        start_date: c.startDate,
+        target_date: c.targetDate,
+        target_time: c.targetTime ?? null,
+        color: c.color,
+        icon: c.icon,
+        pinned: c.pinned,
+      },
+      { onConflict: 'id' },
+    )
+    .select()
+    .single()
+  if (error) throw new Error(error.message)
+  return {
+    id: data.id,
+    title: data.title,
+    description: data.description ?? '',
+    category: data.category,
+    startDate: data.start_date,
+    targetDate: data.target_date,
+    targetTime: normTime(data.target_time),
+    color: data.color,
+    icon: data.icon,
+    pinned: data.pinned,
+    createdAt: data.created_at,
+    updatedAt: data.updated_at,
+  }
+}
+
+export async function removeCountdown(userId: string, id: string): Promise<void> {
+  const { error } = await supabase.from('countdowns').delete().eq('id', id).eq('user_id', userId)
+  if (error) throw new Error(error.message)
+}
+
+export async function upsertWeeklyReflection(
+  userId: string,
+  wr: WeeklyReflection,
+): Promise<WeeklyReflection> {
+  const { data, error } = await supabase
+    .from('weekly_reflections')
+    .upsert(
+      {
+        id: isUuid(wr.id) ? wr.id : newUuid(),
+        user_id: userId,
+        week_start: wr.weekStart,
+        week_end: wr.weekEnd,
+        wins: wr.wins,
+        missed_habits_note: wr.missedHabitsNote,
+        lessons: wr.lessons,
+        next_week_plan: wr.nextWeekPlan,
+        rating: wr.rating ?? null,
+        completed: wr.completed,
+      },
+      { onConflict: 'user_id,week_start' },
+    )
+    .select()
+    .single()
+  if (error) throw new Error(error.message)
+  return {
+    id: data.id,
+    weekStart: data.week_start,
+    weekEnd: data.week_end,
+    wins: data.wins ?? '',
+    missedHabitsNote: data.missed_habits_note ?? '',
+    lessons: data.lessons ?? '',
+    nextWeekPlan: data.next_week_plan ?? '',
+    rating: data.rating ?? undefined,
+    completed: data.completed,
+    createdAt: data.created_at,
+    updatedAt: data.updated_at,
+  }
+}
+
+export async function recordAchievementUnlock(
+  userId: string,
+  badgeKey: string,
+): Promise<UserAchievement> {
+  const { data, error } = await supabase
+    .from('user_achievements')
+    .upsert(
+      {
+        id: newUuid(),
+        user_id: userId,
+        badge_key: badgeKey,
+      },
+      { onConflict: 'user_id,badge_key', ignoreDuplicates: false },
+    )
+    .select()
+    .single()
+  if (error) throw new Error(error.message)
+  return {
+    id: data.id,
+    badgeKey: data.badge_key,
+    unlockedAt: data.unlocked_at,
+  }
+}
+
 export async function clearAllCloudDataForUser(userId: string): Promise<void> {
   // Delete child tables / dependent tables safely scoped strictly to userId
   const tables = [
@@ -1029,5 +1264,9 @@ export async function clearAllCloudDataForUser(userId: string): Promise<void> {
   for (const tbl of tables) {
     const { error } = await supabase.from(tbl).delete().eq('user_id', userId)
     if (error) throw new Error(error.message)
+  }
+  // Optional Phase 3 tables
+  for (const tbl of ['vision_items', 'countdowns', 'weekly_reflections', 'user_achievements']) {
+    await supabase.from(tbl).delete().eq('user_id', userId)
   }
 }

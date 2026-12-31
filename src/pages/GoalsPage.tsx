@@ -23,6 +23,7 @@ import {
   ProgressBar,
 } from '../components/ui/MotionPrimitives'
 import { Modal } from '../components/ui/Modal'
+import { DatePicker } from '../components/ui/DatePicker'
 import { cn } from '../utils/cn'
 
 const GOAL_CATEGORIES = [
@@ -538,20 +539,22 @@ export function GoalsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="field-label">Start Date</label>
-              <input
-                type="date"
-                className="field-input"
+              <DatePicker
                 value={form.startDate}
-                onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))}
+                onChange={(iso) =>
+                  setForm((f) => ({
+                    ...f,
+                    startDate: iso,
+                    targetDate: f.targetDate < iso ? iso : f.targetDate,
+                  }))
+                }
               />
             </div>
             <div>
               <label className="field-label">Target Date</label>
-              <input
-                type="date"
-                className="field-input"
+              <DatePicker
                 value={form.targetDate}
-                onChange={(e) => setForm((f) => ({ ...f, targetDate: e.target.value }))}
+                onChange={(iso) => setForm((f) => ({ ...f, targetDate: iso }))}
               />
             </div>
             <div>

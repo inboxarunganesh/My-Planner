@@ -54,6 +54,9 @@ export function SettingsPage() {
     notes,
     transactions,
     budgets,
+    visionItems,
+    countdowns,
+    weeklyReflections,
     saveCategory,
     deleteCategory,
     importBackup,
@@ -416,6 +419,9 @@ export function SettingsPage() {
                 notes,
                 transactions,
                 budgets,
+                visionItems,
+                countdowns,
+                weeklyReflections,
                 settings: [settings],
               })
               toast('Full JSON backup downloaded')
