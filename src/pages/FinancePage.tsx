@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import {
   Bar,
-  BarChar,
+  BarChart,
   Cell,
   Legend,
   Pie,
