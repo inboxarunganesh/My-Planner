@@ -6,7 +6,7 @@ import {
   BarChart,
   Cell,
   ResponsiveContainer,
-  Toolti,
+  Tooltip,
   XAxis,
   YAxis,
 } from 'recharts'
