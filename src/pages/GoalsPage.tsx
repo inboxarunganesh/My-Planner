@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import {
   Check,
   Download,
@@ -9,8 +8,8 @@ import {
   Target,
   Trash2,
 } from 'lucide-react'
-import { db } from '../db/database'
-import { createId, repo } from '../db/repository'
+import { newUuid } from '../db/supabaseRepository'
+import { usePlannerData } from '../context/DataContext'
 import { exportGoalsCSV } from '../db/exportImport'
 import { useApp } from '../context/AppContext'
 import type { Goal, GoalPeriod, GoalStatus, Milestone, Priority } from '../types/models'
@@ -39,6 +38,7 @@ const GOAL_COLORS = ['#2563EB', '#0284C7', '#10B981', '#059669', '#0D9488', '#F5
 
 export function GoalsPage() {
   const { settings, toast, confirm } = useApp()
+  const data = usePlannerData()
   const [periodFilter, setPeriodFilter] = useState<'all' | 'breakdown' | GoalPeriod>('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [modalOpen, setModalOpen] = useState(false)
@@ -61,7 +61,7 @@ export function GoalsPage() {
     milestones: [] as Milestone[],
   })
 
-  const goals = useLiveQuery(() => db.goals.toArray(), []) ?? []
+  const goals = data.goals
 
   const filtered = useMemo(() => {
     return goals.filter((g) => {
@@ -134,7 +134,7 @@ export function GoalsPage() {
     if (!newMilestoneTitle.trim()) return
     const next = [
       ...form.milestones,
-      { id: createId('m'), title: newMilestoneTitle.trim(), completed: false },
+      { id: newUuid(), title: newMilestoneTitle.trim(), completed: false },
     ]
     const pct = Math.round((next.filter((m) => m.completed).length / next.length) * 100)
     setForm((f) => ({ ...f, milestones: next, progress: pct }))
@@ -157,30 +157,34 @@ export function GoalsPage() {
           ? 'in_progress'
           : form.status
 
-    await repo.saveGoal({
-      id: editing?.id ?? createId('goal'),
-      title: form.title.trim(),
-      description: form.description.trim(),
-      category: form.category,
-      period: form.period,
-      parentGoalId: form.parentGoalId || undefined,
-      startDate: form.startDate,
-      targetDate: form.targetDate,
-      priority: form.priority,
-      progress: computedProgress,
-      status,
-      milestones: form.milestones,
-      notes: form.notes.trim(),
-      color: form.color,
-      createdAt: editing?.createdAt ?? nowIso,
-      updatedAt: nowIso,
-    })
-    setModalOpen(false)
-    if (computedProgress === 100 && editing?.progress !== 100 && settings.soundEffects) {
-      triggerCelebration('big')
-      toast(`🏆 Goal achieved: "${form.title.trim()}"!`)
-    } else {
-      toast(editing ? 'Goal updated' : 'Goal created')
+    try {
+      await data.saveGoal({
+        id: editing?.id ?? newUuid(),
+        title: form.title.trim(),
+        description: form.description.trim(),
+        category: form.category,
+        period: form.period,
+        parentGoalId: form.parentGoalId || undefined,
+        startDate: form.startDate,
+        targetDate: form.targetDate,
+        priority: form.priority,
+        progress: computedProgress,
+        status,
+        milestones: form.milestones,
+        notes: form.notes.trim(),
+        color: form.color,
+        createdAt: editing?.createdAt ?? nowIso,
+        updatedAt: nowIso,
+      })
+      setModalOpen(false)
+      if (computedProgress === 100 && editing?.progress !== 100 && settings.soundEffects) {
+        triggerCelebration('big')
+        toast(`🏆 Goal achieved: "${form.title.trim()}"!`)
+      } else {
+        toast(editing ? 'Goal updated' : 'Goal created')
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to save goal', 'error')
     }
   }
 
@@ -193,10 +197,14 @@ export function GoalsPage() {
         ? goal.progress
         : Math.round((nextMilestones.filter((m) => m.completed).length / nextMilestones.length) * 100)
     const status: GoalStatus = pct === 100 ? 'completed' : pct > 0 ? 'in_progress' : 'not_started'
-    await repo.saveGoal({ ...goal, milestones: nextMilestones, progress: pct, status })
-    if (pct === 100 && settings.soundEffects) {
-      triggerCelebration('big')
-      toast(`🎉 All milestones complete for "${goal.title}"!`)
+    try {
+      await data.saveGoal({ ...goal, milestones: nextMilestones, progress: pct, status })
+      if (pct === 100 && settings.soundEffects) {
+        triggerCelebration('big')
+        toast(`🎉 All milestones complete for "${goal.title}"!`)
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to update milestone', 'error')
     }
   }
 
@@ -208,8 +216,12 @@ export function GoalsPage() {
       destructive: true,
     })
     if (!ok) return
-    await repo.deleteGoal(g.id)
-    toast('Goal deleted', 'info')
+    try {
+      await data.deleteGoal(g.id)
+      toast('Goal deleted', 'info')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to delete goal', 'error')
+    }
   }
 
   const renderGoalCard = (g: Goal, compact = false) => {

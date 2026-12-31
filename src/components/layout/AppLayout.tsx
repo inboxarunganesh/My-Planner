@@ -8,6 +8,7 @@ import {
   CheckSquare,
   Flame,
   LayoutDashboard,
+  LogOut,
   Menu,
   Moon,
   PanelLeftClose,
@@ -19,6 +20,7 @@ import {
   X,
 } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
+import { useAuth } from '../../context/AuthContext'
 import { get2027Progress, getClockString } from '../../utils/dates'
 import { cn } from '../../utils/cn'
 
@@ -35,12 +37,22 @@ const NAV_ITEMS = [
 ]
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
-  const { settings, resolvedTheme, toggleTheme, todayISO } = useApp()
+  const { settings, resolvedTheme, toggleTheme, todayISO, toast } = useApp()
+  const { user, signOut } = useAuth()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [now, setNow] = useState(() => new Date())
   const location = useLocation()
   const navigate = useNavigate()
+
+  async function handleSignOut() {
+    const res = await signOut()
+    if (res.error) toast(res.error, 'error')
+    else {
+      toast('Signed out successfully', 'info')
+      navigate('/login', { replace: true })
+    }
+  }
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000)
@@ -183,39 +195,59 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           )}
 
           {isCollapsed && !isMobile ? (
-            <button
-              onClick={() => setCollapsed(false)}
-              className="w-full flex items-center justify-center p-2 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-muted transition-colors"
-              title="Expand sidebar"
-              aria-label="Expand sidebar"
-            >
-              <PanelLeftOpen className="w-4 h-4" />
-            </button>
+            <div className="flex flex-col items-center gap-1.5">
+              <button
+                onClick={() => void handleSignOut()}
+                className="w-full flex items-center justify-center p-2 rounded-xl text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                title="Sign out"
+                aria-label="Sign out"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setCollapsed(false)}
+                className="w-full flex items-center justify-center p-2 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-muted transition-colors"
+                title="Expand sidebar"
+                aria-label="Expand sidebar"
+              >
+                <PanelLeftOpen className="w-4 h-4" />
+              </button>
+            </div>
           ) : (
-            <button
-              onClick={() => navigate('/settings')}
-              className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-surface-muted transition-colors text-left"
-            >
-              {settings.profileImage ? (
-                <img
-                  src={settings.profileImage}
-                  alt={settings.profileName}
-                  className="w-8 h-8 rounded-full object-cover border border-border-subtle shrink-0"
-                />
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-accent-soft text-accent font-bold text-xs flex items-center justify-center shrink-0">
-                  {(settings.profileName || 'A').slice(0, 1).toUpperCase()}
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => navigate('/settings')}
+                className="flex-1 min-w-0 flex items-center gap-2.5 p-2 rounded-xl hover:bg-surface-muted transition-colors text-left"
+              >
+                {settings.profileImage ? (
+                  <img
+                    src={settings.profileImage}
+                    alt={settings.profileName}
+                    className="w-8 h-8 rounded-full object-cover border border-border-subtle shrink-0"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-accent-soft text-accent font-bold text-xs flex items-center justify-center shrink-0">
+                    {(settings.profileName || user?.email || 'U').slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold text-text-primary truncate">
+                    {settings.profileName || 'Personal'}
+                  </div>
+                  <div className="text-[10.5px] text-text-muted truncate">
+                    {user?.email || settings.timezone}
+                  </div>
                 </div>
-              )}
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-text-primary truncate">
-                  {settings.profileName || 'Personal'}
-                </div>
-                <div className="text-[10.5px] text-text-muted truncate">
-                  {settings.timezone}
-                </div>
-              </div>
-            </button>
+              </button>
+              <button
+                onClick={() => void handleSignOut()}
+                className="p-2 rounded-xl text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors shrink-0"
+                title="Sign out"
+                aria-label="Sign out"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
           )}
         </div>
       </div>

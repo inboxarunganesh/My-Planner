@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import {
   Cloud,
   Database,
   Download,
+  LogOut,
   Monitor,
   Moon,
   Plus,
@@ -12,19 +12,20 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import { db } from '../db/database'
-import { createId, repo } from '../db/repository'
-import { clearAllUserData, seedSampleData } from '../db/seed'
+import { useNavigate } from 'react-router-dom'
+import { newUuid } from '../db/supabaseRepository'
 import {
-  exportAllDataAsJSON,
   exportCalendarAsICS,
   exportEventsCSV,
   exportGoalsCSV,
   exportHabitsCSV,
+  exportSnapshotAsJSON,
   exportTasksCSV,
   exportTransactionsCSV,
-  importDataFromJSON,
+  parseBackupJSON,
 } from '../db/exportImport'
+import { useAuth } from '../context/AuthContext'
+import { usePlannerData } from '../context/DataContext'
 import { useApp } from '../context/AppContext'
 import {
   ACCENT_PRESETS,
@@ -39,19 +40,32 @@ const CAT_COLORS = ['#2563EB', '#0F766E', '#0284C7', '#10B981', '#F59E0B', '#059
 
 export function SettingsPage() {
   const { settings, updateSettings, toast, confirm } = useApp()
+  const { user, signOut } = useAuth()
+  const navigate = useNavigate()
+  const {
+    categories,
+    events,
+    birthdays,
+    reminders,
+    habits,
+    habitLogs,
+    goals,
+    tasks,
+    notes,
+    transactions,
+    budgets,
+    saveCategory,
+    deleteCategory,
+    importBackup,
+    clearAllData,
+    refresh,
+  } = usePlannerData()
+
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [importMode, setImportMode] = useState<'replace' | 'merge'>('replace')
   const [newCatName, setNewCatName] = useState('')
   const [newCatColor, setNewCatColor] = useState('#2563EB')
-
-  const categories = useLiveQuery(() => db.categories.toArray(), []) ?? []
-  const events = useLiveQuery(() => db.events.toArray(), []) ?? []
-  const birthdays = useLiveQuery(() => db.birthdays.toArray(), []) ?? []
-  const habits = useLiveQuery(() => db.habits.toArray(), []) ?? []
-  const habitLogs = useLiveQuery(() => db.habitLogs.toArray(), []) ?? []
-  const tasks = useLiveQuery(() => db.tasks.toArray(), []) ?? []
-  const goals = useLiveQuery(() => db.goals.toArray(), []) ?? []
-  const transactions = useLiveQuery(() => db.transactions.toArray(), []) ?? []
+  const [busy, setBusy] = useState(false)
 
   function handleProfileImage(file?: File) {
     if (!file) return
@@ -69,28 +83,41 @@ export function SettingsPage() {
 
   async function handleImport(file?: File) {
     if (!file) return
+    setBusy(true)
     try {
-      const { importedRecords } = await importDataFromJSON(file, importMode)
-      toast(`Imported ${importedRecords} records (${importMode} mode)`)
+      const payload = await parseBackupJSON(file)
+      const count = await importBackup(payload, importMode)
+      toast(`Imported ${count} records to Supabase (${importMode} mode)`)
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Failed to import JSON backup', 'error')
     } finally {
+      setBusy(false)
       if (fileInputRef.current) fileInputRef.current.value = ''
     }
   }
 
   async function addCategory() {
     if (!newCatName.trim()) return
-    await repo.saveCategory({
-      id: createId('cat'),
-      name: newCatName.trim(),
-      color: newCatColor,
-      icon: 'Star',
-      scope: 'all',
-      isDefault: false,
-    })
-    setNewCatName('')
-    toast('Category added')
+    try {
+      await saveCategory({
+        id: newUuid(),
+        name: newCatName.trim(),
+        color: newCatColor,
+        icon: 'Star',
+        scope: 'all',
+        isDefault: false,
+      })
+      setNewCatName('')
+      toast('Category added')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to add category', 'error')
+    }
+  }
+
+  async function handleSignOut() {
+    const res = await signOut()
+    if (res.error) toast(res.error, 'error')
+    else navigate('/login', { replace: true })
   }
 
   return (
@@ -100,13 +127,21 @@ export function SettingsPage() {
           Settings &amp; Personalization
         </h1>
         <p className="text-xs sm:text-sm text-text-secondary">
-          Customize your theme, accent color, regional format, categories, and backups.
+          Customize your profile, theme, accent color, regional format, categories, and cloud backups.
         </p>
       </div>
 
-      {/* Profile */}
+      {/* Profile & Account */}
       <section className="card p-6 space-y-4">
-        <h2 className="text-base font-bold text-text-primary">Profile</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-text-primary">Profile &amp; Account</h2>
+          <button
+            onClick={() => void handleSignOut()}
+            className="btn-secondary text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
+          >
+            <LogOut className="w-3.5 h-3.5" /> Sign Out
+          </button>
+        </div>
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
           {settings.profileImage ? (
             <img
@@ -116,16 +151,23 @@ export function SettingsPage() {
             />
           ) : (
             <div className="w-16 h-16 rounded-full bg-accent-soft text-accent font-display font-extrabold text-xl flex items-center justify-center shrink-0">
-              {(settings.profileName || 'A').slice(0, 1).toUpperCase()}
+              {(settings.profileName || user?.email || 'U').slice(0, 1).toUpperCase()}
             </div>
           )}
           <div className="flex-1 space-y-2">
-            <label className="field-label mb-0">Display Name</label>
-            <input
-              className="field-input max-w-xs"
-              value={settings.profileName}
-              onChange={(e) => void updateSettings({ profileName: e.target.value })}
-            />
+            <div>
+              <label className="field-label mb-0.5">Display Name</label>
+              <input
+                className="field-input max-w-xs"
+                value={settings.profileName}
+                onChange={(e) => void updateSettings({ profileName: e.target.value })}
+              />
+            </div>
+            {user?.email && (
+              <p className="text-xs text-text-muted">
+                Signed in as <span className="font-mono text-text-secondary">{user.email}</span>
+              </p>
+            )}
           </div>
           <label className="btn-secondary text-xs cursor-pointer self-start sm:self-center">
             <Upload className="w-3.5 h-3.5" /> Upload Photo
@@ -303,7 +345,14 @@ export function SettingsPage() {
               <span>{c.name}</span>
               {!c.isDefault && (
                 <button
-                  onClick={() => void repo.deleteCategory(c.id)}
+                  onClick={async () => {
+                    try {
+                      await deleteCategory(c.id)
+                      toast('Category removed', 'info')
+                    } catch (err) {
+                      toast(err instanceof Error ? err.message : 'Failed to delete category', 'error')
+                    }
+                  }}
                   className="text-text-muted hover:text-rose-500"
                 >
                   <Trash2 className="w-3 h-3" />
@@ -340,22 +389,35 @@ export function SettingsPage() {
         </div>
       </section>
 
-      {/* Data Management & Backups */}
+      {/* Cloud Storage & Backups */}
       <section className="card p-6 space-y-5">
         <div className="flex items-start gap-3">
           <Database className="w-5 h-5 text-accent shrink-0 mt-0.5" />
           <div>
-            <h2 className="text-base font-bold text-text-primary">Data Storage &amp; Backups</h2>
+            <h2 className="text-base font-bold text-text-primary">Cloud Data &amp; Backups</h2>
             <p className="text-xs text-text-secondary">
-              All records are stored locally in IndexedDB (Dexie.js) and persist across refreshes.
+              Synced securely to your private Supabase PostgreSQL account with Row Level Security enabled.
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
-            onClick={async () => {
-              await exportAllDataAsJSON()
+            onClick={() => {
+              exportSnapshotAsJSON({
+                categories,
+                events,
+                birthdays,
+                reminders,
+                habits,
+                habitLogs,
+                goals,
+                tasks,
+                notes,
+                transactions,
+                budgets,
+                settings: [settings],
+              })
               toast('Full JSON backup downloaded')
             }}
             className="btn-primary justify-start py-3"
@@ -373,10 +435,11 @@ export function SettingsPage() {
               <option value="merge">Merge</option>
             </select>
             <button
+              disabled={busy}
               onClick={() => fileInputRef.current?.click()}
               className="btn-secondary flex-1 py-3"
             >
-              <Upload className="w-4 h-4" /> Import JSON
+              <Upload className="w-4 h-4" /> {busy ? 'Importing…' : 'Import JSON'}
             </button>
             <input
               ref={fileInputRef}
@@ -427,50 +490,42 @@ export function SettingsPage() {
         <div className="pt-4 border-t border-border-subtle flex flex-wrap items-center gap-3">
           <button
             onClick={async () => {
-              const ok = await confirm({
-                title: 'Load sample data?',
-                description:
-                  'This adds editable sample habits, events, birthdays, goals, tasks, notes, and transactions.',
-                confirmLabel: 'Load Sample Data',
-              })
-              if (!ok) return
-              await seedSampleData()
-              toast('Sample data restored')
+              await refresh()
+              toast('Cloud data refreshed', 'info')
             }}
             className="btn-secondary text-xs"
           >
-            <RefreshCw className="w-3.5 h-3.5" /> Restore Sample Data
+            <RefreshCw className="w-3.5 h-3.5" /> Refresh Cloud Data
           </button>
 
           <button
             onClick={async () => {
               const ok = await confirm({
-                title: 'Clear all planner data?',
+                title: 'Clear all your cloud planner data?',
                 description:
-                  'This will permanently delete all your events, habits, goals, tasks, notes, and transactions from this browser. Export a JSON backup first!',
-                confirmLabel: 'Clear Everything',
+                  'This will permanently delete all of your events, birthdays, reminders, habits, goals, tasks, notes, journal entries, transactions, and budgets from your Supabase account. Export a JSON backup first!',
+                confirmLabel: 'Clear My Data',
                 destructive: true,
               })
               if (!ok) return
-              await clearAllUserData()
-              toast('All data cleared', 'info')
+              try {
+                await clearAllData()
+                toast('All personal records cleared', 'info')
+              } catch (err) {
+                toast(err instanceof Error ? err.message : 'Failed to clear data', 'error')
+              }
             }}
             className="btn-ghost text-xs text-rose-600 hover:bg-rose-500/10"
           >
-            <Trash2 className="w-3.5 h-3.5" /> Clear All Data
+            <Trash2 className="w-3.5 h-3.5" /> Clear All My Data
           </button>
         </div>
 
-        <div className="p-4 rounded-xl bg-surface-muted/50 border border-border-subtle flex items-start gap-3">
-          <Cloud className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+        <div className="p-4 rounded-xl bg-emerald-500/8 border border-emerald-500/20 flex items-start gap-3">
+          <Cloud className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
           <p className="text-xs text-text-secondary leading-relaxed">
-            <strong>Future Cloud Sync Ready:</strong> Data access is isolated behind{' '}
-            <code className="font-mono text-[11px] px-1 rounded bg-surface">src/db/repository.ts</code>{' '}
-            with a ready PostgreSQL blueprint at{' '}
-            <code className="font-mono text-[11px] px-1 rounded bg-surface">
-              src/db/supabaseAdapter.template.ts
-            </code>{' '}
-            for connecting GitHub → Vercel → Supabase whenever you want multi-device sync.
+            <strong>Connected to Supabase:</strong> Every change saves straight to your private
+            PostgreSQL database and syncs across all your signed-in devices.
           </p>
         </div>
       </section>

@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { addDays, format, parseISO, subDays } from 'date-fns'
 import { motion } from 'framer-motion'
 import {
@@ -26,8 +25,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { db } from '../db/database'
-import { createId, repo } from '../db/repository'
+import { newUuid } from '../db/supabaseRepository'
+import { usePlannerData } from '../context/DataContext'
 import { exportHabitsCSV } from '../db/exportImport'
 import { useApp } from '../context/AppContext'
 import type { Habit, HabitFrequency, HabitLogStatus } from '../types/models'
@@ -64,6 +63,7 @@ const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
 export function HabitsPage() {
   const { settings, todayISO, toast, confirm } = useApp()
+  const data = usePlannerData()
   const [selectedDate, setSelectedDate] = useState(todayISO)
   const [heatmapYear, setHeatmapYear] = useState<number>(2027)
   const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null)
@@ -84,8 +84,8 @@ export function HabitsPage() {
     category: 'Personal',
   })
 
-  const habits = useLiveQuery(() => db.habits.orderBy('sortOrder').toArray(), []) ?? []
-  const logs = useLiveQuery(() => db.habitLogs.toArray(), []) ?? []
+  const habits = data.habits
+  const logs = data.habitLogs
   const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits])
 
   const logIndex = useMemo(() => {
@@ -187,36 +187,40 @@ export function HabitsPage() {
   const selectedHabitStats = selectedHabit ? habitStatsMap.get(selectedHabit.id) ?? null : null
 
   async function setStatus(habit: Habit, date: string, status: HabitLogStatus | 'clear') {
-    if (status === 'clear') {
-      await repo.deleteHabitLog(habit.id, date)
-      return
-    }
-    const existing = logIndex.get(`${habit.id}__${date}`)
-    await repo.setHabitLog({
-      id: existing?.id ?? createId('log'),
-      habitId: habit.id,
-      date,
-      status,
-      value: existing?.value ?? (status === 'completed' ? habit.targetValue : undefined),
-      note: existing?.note,
-      updatedAt: new Date().toISOString(),
-    })
-
-    if (status === 'completed' && settings.soundEffects) {
-      const updatedStats = computeHabitStats(
-        habit,
-        [
-          ...logs.filter((l) => !(l.habitId === habit.id && l.date === date)),
-          { id: 'tmp', habitId: habit.id, date, status: 'completed', updatedAt: '' },
-        ],
-        todayISO,
-      )
-      if ([7, 14, 21, 30, 60, 100, 365].includes(updatedStats.currentStreak)) {
-        triggerCelebration('big')
-        toast(`🎉 ${updatedStats.currentStreak}-day streak on "${habit.name}"!`)
-      } else {
-        triggerCelebration('subtle')
+    try {
+      if (status === 'clear') {
+        await data.deleteHabitLog(habit.id, date)
+        return
       }
+      const existing = logIndex.get(`${habit.id}__${date}`)
+      await data.setHabitLog({
+        id: existing?.id ?? newUuid(),
+        habitId: habit.id,
+        date,
+        status,
+        value: existing?.value ?? (status === 'completed' ? habit.targetValue : undefined),
+        note: existing?.note,
+        updatedAt: new Date().toISOString(),
+      })
+
+      if (status === 'completed' && settings.soundEffects) {
+        const updatedStats = computeHabitStats(
+          habit,
+          [
+            ...logs.filter((l) => !(l.habitId === habit.id && l.date === date)),
+            { id: 'tmp', habitId: habit.id, date, status: 'completed', updatedAt: '' },
+          ],
+          todayISO,
+        )
+        if ([7, 14, 21, 30, 60, 100, 365].includes(updatedStats.currentStreak)) {
+          triggerCelebration('big')
+          toast(`🎉 ${updatedStats.currentStreak}-day streak on "${habit.name}"!`)
+        } else {
+          triggerCelebration('subtle')
+        }
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to update habit log', 'error')
     }
   }
 
@@ -257,29 +261,33 @@ export function HabitsPage() {
   async function saveHabit() {
     if (!form.name.trim()) return
     const targetVal = form.targetValue.trim() ? Number(form.targetValue) : undefined
-    await repo.saveHabit({
-      id: editingHabit?.id ?? createId('hab'),
-      name: form.name.trim(),
-      description: form.description.trim(),
-      icon: form.icon,
-      color: form.color,
-      frequency: form.frequency,
-      targetDaysPerWeek:
-        form.frequency === 'daily'
-          ? 7
-          : form.frequency === 'custom'
-            ? Math.max(1, form.customDays.length)
-            : Number(form.targetDaysPerWeek) || 5,
-      customDays: form.frequency === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : form.customDays,
-      targetValue: targetVal && !Number.isNaN(targetVal) ? targetVal : undefined,
-      targetUnit: form.targetUnit.trim() || undefined,
-      category: form.category,
-      archived: editingHabit?.archived ?? false,
-      sortOrder: editingHabit?.sortOrder ?? habits.length,
-      createdAt: editingHabit?.createdAt ?? new Date().toISOString(),
-    })
-    setHabitModalOpen(false)
-    toast(editingHabit ? 'Habit updated' : 'Habit created')
+    try {
+      await data.saveHabit({
+        id: editingHabit?.id ?? newUuid(),
+        name: form.name.trim(),
+        description: form.description.trim(),
+        icon: form.icon,
+        color: form.color,
+        frequency: form.frequency,
+        targetDaysPerWeek:
+          form.frequency === 'daily'
+            ? 7
+            : form.frequency === 'custom'
+              ? Math.max(1, form.customDays.length)
+              : Number(form.targetDaysPerWeek) || 5,
+        customDays: form.frequency === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : form.customDays,
+        targetValue: targetVal && !Number.isNaN(targetVal) ? targetVal : undefined,
+        targetUnit: form.targetUnit.trim() || undefined,
+        category: form.category,
+        archived: editingHabit?.archived ?? false,
+        sortOrder: editingHabit?.sortOrder ?? habits.length,
+        createdAt: editingHabit?.createdAt ?? new Date().toISOString(),
+      })
+      setHabitModalOpen(false)
+      toast(editingHabit ? 'Habit updated' : 'Habit created')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to save habit', 'error')
+    }
   }
 
   async function deleteHabit(h: Habit) {
@@ -290,9 +298,13 @@ export function HabitsPage() {
       destructive: true,
     })
     if (!ok) return
-    await repo.deleteHabit(h.id)
-    setSelectedHabitId(null)
-    toast('Habit deleted', 'info')
+    try {
+      await data.deleteHabit(h.id)
+      setSelectedHabitId(null)
+      toast('Habit deleted', 'info')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to delete habit', 'error')
+    }
   }
 
   const heatColor = (ratio: number) => {
@@ -1027,18 +1039,22 @@ export function HabitsPage() {
             <button
               onClick={async () => {
                 if (!noteModal) return
-                const existing = logIndex.get(`${noteModal.habitId}__${noteModal.date}`)
-                await repo.setHabitLog({
-                  id: existing?.id ?? createId('log'),
-                  habitId: noteModal.habitId,
-                  date: noteModal.date,
-                  status: existing?.status ?? 'completed',
-                  value: noteModal.value ? Number(noteModal.value) : existing?.value,
-                  note: noteModal.text.trim(),
-                  updatedAt: new Date().toISOString(),
-                })
-                setNoteModal(null)
-                toast('Entry note saved')
+                try {
+                  const existing = logIndex.get(`${noteModal.habitId}__${noteModal.date}`)
+                  await data.setHabitLog({
+                    id: existing?.id ?? newUuid(),
+                    habitId: noteModal.habitId,
+                    date: noteModal.date,
+                    status: existing?.status ?? 'completed',
+                    value: noteModal.value ? Number(noteModal.value) : existing?.value,
+                    note: noteModal.text.trim(),
+                    updatedAt: new Date().toISOString(),
+                  })
+                  setNoteModal(null)
+                  toast('Entry note saved')
+                } catch (err) {
+                  toast(err instanceof Error ? err.message : 'Failed to save note', 'error')
+                }
               }}
               className="btn-primary"
             >

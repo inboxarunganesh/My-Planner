@@ -1,5 +1,13 @@
-import { db } from './database'
-import type { BackupPayload, Birthday, CalendarEvent, Goal, Habit, HabitLog, Task, Transaction } from '../types/models'
+import type {
+  BackupPayload,
+  Birthday,
+  CalendarEvent,
+  Goal,
+  Habit,
+  HabitLog,
+  Task,
+  Transaction,
+} from '../types/models'
 
 function downloadBlob(content: string, filename: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType })
@@ -29,122 +37,24 @@ function escapeICS(val: string): string {
     .replace(/;/g, '\\;')
 }
 
-export async function exportAllDataAsJSON(): Promise<void> {
-  const [
-    categories,
-    events,
-    birthdays,
-    reminders,
-    habits,
-    habitLogs,
-    goals,
-    tasks,
-    notes,
-    transactions,
-    budgets,
-    settings,
-  ] = await Promise.all([
-    db.categories.toArray(),
-    db.events.toArray(),
-    db.birthdays.toArray(),
-    db.reminders.toArray(),
-    db.habits.toArray(),
-    db.habitLogs.toArray(),
-    db.goals.toArray(),
-    db.tasks.toArray(),
-    db.notes.toArray(),
-    db.transactions.toArray(),
-    db.budgets.toArray(),
-    db.settings.toArray(),
-  ])
-
+export function exportSnapshotAsJSON(data: BackupPayload['data']): void {
   const payload: BackupPayload = {
     app: 'My 2027',
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: new Date().toISOString(),
-    data: {
-      categories,
-      events,
-      birthdays,
-      reminders,
-      habits,
-      habitLogs,
-      goals,
-      tasks,
-      notes,
-      transactions,
-      budgets,
-      settings,
-    },
+    data,
   }
-
   const stamp = new Date().toISOString().slice(0, 10)
   downloadBlob(JSON.stringify(payload, null, 2), `my-2027-backup-${stamp}.json`, 'application/json')
 }
 
-export async function importDataFromJSON(
-  file: File,
-  mode: 'replace' | 'merge' = 'replace',
-): Promise<{ importedRecords: number }> {
+export async function parseBackupJSON(file: File): Promise<BackupPayload> {
   const text = await file.text()
   const parsed = JSON.parse(text) as Partial<BackupPayload>
   if (!parsed || typeof parsed !== 'object' || !parsed.data || typeof parsed.data !== 'object') {
     throw new Error('Invalid backup file format. Expected a My 2027 JSON export.')
   }
-
-  const d = parsed.data
-  let count = 0
-
-  await db.transaction(
-    'rw',
-    [
-      db.categories,
-      db.events,
-      db.birthdays,
-      db.reminders,
-      db.habits,
-      db.habitLogs,
-      db.goals,
-      db.tasks,
-      db.notes,
-      db.transactions,
-      db.budgets,
-      db.settings,
-    ],
-    async () => {
-      if (mode === 'replace') {
-        await Promise.all([
-          db.categories.clear(),
-          db.events.clear(),
-          db.birthdays.clear(),
-          db.reminders.clear(),
-          db.habits.clear(),
-          db.habitLogs.clear(),
-          db.goals.clear(),
-          db.tasks.clear(),
-          db.notes.clear(),
-          db.transactions.clear(),
-          db.budgets.clear(),
-          db.settings.clear(),
-        ])
-      }
-
-      if (Array.isArray(d.categories)) { await db.categories.bulkPut(d.categories); count += d.categories.length }
-      if (Array.isArray(d.events)) { await db.events.bulkPut(d.events); count += d.events.length }
-      if (Array.isArray(d.birthdays)) { await db.birthdays.bulkPut(d.birthdays); count += d.birthdays.length }
-      if (Array.isArray(d.reminders)) { await db.reminders.bulkPut(d.reminders); count += d.reminders.length }
-      if (Array.isArray(d.habits)) { await db.habits.bulkPut(d.habits); count += d.habits.length }
-      if (Array.isArray(d.habitLogs)) { await db.habitLogs.bulkPut(d.habitLogs); count += d.habitLogs.length }
-      if (Array.isArray(d.goals)) { await db.goals.bulkPut(d.goals); count += d.goals.length }
-      if (Array.isArray(d.tasks)) { await db.tasks.bulkPut(d.tasks); count += d.tasks.length }
-      if (Array.isArray(d.notes)) { await db.notes.bulkPut(d.notes); count += d.notes.length }
-      if (Array.isArray(d.transactions)) { await db.transactions.bulkPut(d.transactions); count += d.transactions.length }
-      if (Array.isArray(d.budgets)) { await db.budgets.bulkPut(d.budgets); count += d.budgets.length }
-      if (Array.isArray(d.settings)) { await db.settings.bulkPut(d.settings); count += d.settings.length }
-    },
-  )
-
-  return { importedRecords: count }
+  return parsed as BackupPayload
 }
 
 function toICSDate(isoDate: string): string {
@@ -223,7 +133,7 @@ export function exportTasksCSV(tasks: Task[]): void {
 export function exportHabitsCSV(habits: Habit[], logs: HabitLog[]): void {
   const header = ['Habit', 'Frequency', 'Date', 'Status', 'Value', 'Unit', 'Note']
   const habitMap = new Map(habits.map((h) => [h.id, h]))
-  const rows = logs
+  const rows = [...logs]
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((l) => {
       const h = habitMap.get(l.habitId)
@@ -235,7 +145,7 @@ export function exportHabitsCSV(habits: Habit[], logs: HabitLog[]): void {
 
 export function exportTransactionsCSV(txs: Transaction[]): void {
   const header = ['Date', 'Type', 'Category', 'Description', 'Amount', 'Payment Method', 'Notes']
-  const rows = txs
+  const rows = [...txs]
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((t) => [t.date, t.type, t.category, t.description, t.amount, t.paymentMethod ?? '', t.notes ?? ''])
   const csv = [header, ...rows].map((r) => r.map(escapeCSV).join(',')).join('\n')

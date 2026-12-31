@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
 import {
   addDays,
   addMonths,
@@ -32,8 +31,8 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import { db } from '../db/database'
-import { createId, repo } from '../db/repository'
+import { newUuid } from '../db/supabaseRepository'
+import { usePlannerData } from '../context/DataContext'
 import { exportCalendarAsICS } from '../db/exportImport'
 import { useApp } from '../context/AppContext'
 import type {
@@ -91,10 +90,11 @@ export function CalendarPage() {
     setSearchParams(tab === 'calendar' ? {} : { tab })
   }
 
-  const events = useLiveQuery(() => db.events.toArray(), []) ?? []
-  const birthdays = useLiveQuery(() => db.birthdays.toArray(), []) ?? []
-  const reminders = useLiveQuery(() => db.reminders.toArray(), []) ?? []
-  const categories = useLiveQuery(() => db.categories.toArray(), []) ?? []
+  const data = usePlannerData()
+  const events = data.events
+  const birthdays = data.birthdays
+  const reminders = data.reminders
+  const categories = data.categories
 
   // Event modal state
   const [eventModalOpen, setEventModalOpen] = useState(false)
@@ -108,7 +108,7 @@ export function CalendarPage() {
     startTime: '09:00',
     endTime: '10:00',
     allDay: false,
-    categoryId: 'cat_personal',
+    categoryId: '',
     color: '#2563EB',
     priority: 'medium' as Priority,
     recurrence: 'none' as Recurrence,
@@ -225,7 +225,7 @@ export function CalendarPage() {
       startTime: '09:00',
       endTime: '10:00',
       allDay: false,
-      categoryId: defaultCat?.id ?? 'cat_personal',
+      categoryId: defaultCat?.id ?? '',
       color: defaultCat?.color ?? '#2563EB',
       priority: 'medium',
       recurrence: 'none',
@@ -260,7 +260,7 @@ export function CalendarPage() {
     if (!evForm.title.trim()) return
     const nowIso = new Date().toISOString()
     const payload: CalendarEvent = {
-      id: editingEvent?.id ?? createId('ev'),
+      id: editingEvent?.id ?? newUuid(),
       title: evForm.title.trim(),
       description: evForm.description.trim(),
       notes: evForm.notes.trim(),
@@ -278,9 +278,13 @@ export function CalendarPage() {
       createdAt: editingEvent?.createdAt ?? nowIso,
       updatedAt: nowIso,
     }
-    await repo.saveEvent(payload)
-    setEventModalOpen(false)
-    toast(editingEvent ? 'Event updated' : 'Event created')
+    try {
+      await data.saveEvent(payload)
+      setEventModalOpen(false)
+      toast(editingEvent ? 'Event updated' : 'Event created')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to save event', 'error')
+    }
   }
 
   async function deleteEvent(ev: CalendarEvent) {
@@ -291,9 +295,13 @@ export function CalendarPage() {
       destructive: true,
     })
     if (!ok) return
-    await repo.deleteEvent(ev.id)
-    setEventModalOpen(false)
-    toast('Event deleted', 'info')
+    try {
+      await data.deleteEvent(ev.id)
+      setEventModalOpen(false)
+      toast('Event deleted', 'info')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to delete event', 'error')
+    }
   }
 
   // Drag-and-drop move event to new date
@@ -306,8 +314,12 @@ export function CalendarPage() {
     const end = parseISO(ev.endDate || ev.startDate)
     const span = Math.max(0, Math.round((end.getTime() - start.getTime()) / 86400000))
     const newEnd = format(addDays(parseISO(targetISO), span), 'yyyy-MM-dd')
-    await repo.saveEvent({ ...ev, startDate: targetISO, endDate: newEnd })
-    toast(`Moved "${ev.title}" to ${formatDateDisplay(targetISO, settings.dateFormat)}`)
+    try {
+      await data.saveEvent({ ...ev, startDate: targetISO, endDate: newEnd })
+      toast(`Moved "${ev.title}" to ${formatDateDisplay(targetISO, settings.dateFormat)}`)
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to move event', 'error')
+    }
   }
 
   // Birthday CRUD
@@ -350,18 +362,22 @@ export function CalendarPage() {
 
   async function saveBirthday() {
     if (!bdForm.name.trim()) return
-    await repo.saveBirthday({
-      id: editingBday?.id ?? createId('bd'),
-      name: bdForm.name.trim(),
-      birthDate: bdForm.birthDate,
-      relationship: bdForm.relationship.trim() || 'Friend',
-      photoUrl: bdForm.photoUrl || undefined,
-      notes: bdForm.notes.trim(),
-      reminderDaysBefore: Number(bdForm.reminderDaysBefore) || 7,
-      createdAt: editingBday?.createdAt ?? new Date().toISOString(),
-    })
-    setBdayModalOpen(false)
-    toast(editingBday ? 'Birthday updated' : 'Birthday saved')
+    try {
+      await data.saveBirthday({
+        id: editingBday?.id ?? newUuid(),
+        name: bdForm.name.trim(),
+        birthDate: bdForm.birthDate,
+        relationship: bdForm.relationship.trim() || 'Friend',
+        photoUrl: bdForm.photoUrl || undefined,
+        notes: bdForm.notes.trim(),
+        reminderDaysBefore: Number(bdForm.reminderDaysBefore) || 7,
+        createdAt: editingBday?.createdAt ?? new Date().toISOString(),
+      })
+      setBdayModalOpen(false)
+      toast(editingBday ? 'Birthday updated' : 'Birthday saved')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to save birthday', 'error')
+    }
   }
 
   async function deleteBirthday(b: Birthday) {
@@ -372,8 +388,12 @@ export function CalendarPage() {
       destructive: true,
     })
     if (!ok) return
-    await repo.deleteBirthday(b.id)
-    toast('Birthday removed', 'info')
+    try {
+      await data.deleteBirthday(b.id)
+      toast('Birthday removed', 'info')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to delete birthday', 'error')
+    }
   }
 
   // Reminder CRUD
@@ -409,22 +429,26 @@ export function CalendarPage() {
 
   async function saveReminder() {
     if (!remForm.title.trim()) return
-    await repo.saveReminder({
-      id: editingRem?.id ?? createId('rem'),
-      title: remForm.title.trim(),
-      description: remForm.description.trim(),
-      dueDate: remForm.dueDate,
-      dueTime: remForm.dueTime || undefined,
-      type: remForm.type,
-      recurrence: remForm.recurrence,
-      completed: editingRem?.completed ?? false,
-      completedAt: editingRem?.completedAt,
-      priority: remForm.priority,
-      notify: remForm.notify,
-      createdAt: editingRem?.createdAt ?? new Date().toISOString(),
-    })
-    setRemModalOpen(false)
-    toast(editingRem ? 'Reminder updated' : 'Reminder created')
+    try {
+      await data.saveReminder({
+        id: editingRem?.id ?? newUuid(),
+        title: remForm.title.trim(),
+        description: remForm.description.trim(),
+        dueDate: remForm.dueDate,
+        dueTime: remForm.dueTime || undefined,
+        type: remForm.type,
+        recurrence: remForm.recurrence,
+        completed: editingRem?.completed ?? false,
+        completedAt: editingRem?.completedAt,
+        priority: remForm.priority,
+        notify: remForm.notify,
+        createdAt: editingRem?.createdAt ?? new Date().toISOString(),
+      })
+      setRemModalOpen(false)
+      toast(editingRem ? 'Reminder updated' : 'Reminder created')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to save reminder', 'error')
+    }
   }
 
   async function deleteReminder(r: Reminder) {
@@ -435,8 +459,12 @@ export function CalendarPage() {
       destructive: true,
     })
     if (!ok) return
-    await repo.deleteReminder(r.id)
-    toast('Reminder deleted', 'info')
+    try {
+      await data.deleteReminder(r.id)
+      toast('Reminder deleted', 'info')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to delete reminder', 'error')
+    }
   }
 
   function navigatePeriod(dir: -1 | 1) {
@@ -1168,12 +1196,16 @@ export function CalendarPage() {
                     <div className="flex items-start gap-3 min-w-0">
                       <button
                         onClick={async () => {
-                          await repo.saveReminder({
-                            ...r,
-                            completed: !r.completed,
-                            completedAt: !r.completed ? new Date().toISOString() : undefined,
-                          })
-                          toast(!r.completed ? 'Reminder completed' : 'Reminder reopened', 'info')
+                          try {
+                            await data.saveReminder({
+                              ...r,
+                              completed: !r.completed,
+                              completedAt: !r.completed ? new Date().toISOString() : undefined,
+                            })
+                            toast(!r.completed ? 'Reminder completed' : 'Reminder reopened', 'info')
+                          } catch (err) {
+                            toast(err instanceof Error ? err.message : 'Failed to update reminder', 'error')
+                          }
                         }}
                         className={cn(
                           'w-5 h-5 mt-0.5 rounded-md border flex items-center justify-center shrink-0 transition-colors',

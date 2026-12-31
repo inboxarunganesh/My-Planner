@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { format, parseISO, subDays } from 'date-fns'
 import {
   Area,
@@ -20,7 +19,7 @@ import {
   Target,
   TrendingUp,
 } from 'lucide-react'
-import { db } from '../db/database'
+import { usePlannerData } from '../context/DataContext'
 import { useApp } from '../context/AppContext'
 import {
   computeHabitStats,
@@ -37,11 +36,7 @@ export function AnalyticsPage() {
   const [tab, setTab] = useState<ReviewTab>('weekly')
   const [selectedMonth, setSelectedMonth] = useState(todayISO.slice(0, 7))
 
-  const habits = useLiveQuery(() => db.habits.toArray(), []) ?? []
-  const logs = useLiveQuery(() => db.habitLogs.toArray(), []) ?? []
-  const tasks = useLiveQuery(() => db.tasks.toArray(), []) ?? []
-  const goals = useLiveQuery(() => db.goals.toArray(), []) ?? []
-  const transactions = useLiveQuery(() => db.transactions.toArray(), []) ?? []
+  const { habits, habitLogs: logs, tasks, goals, transactions } = usePlannerData()
 
   const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits])
 

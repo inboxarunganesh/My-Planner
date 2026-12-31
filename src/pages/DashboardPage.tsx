@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { addDays, format, parseISO, subDays } from 'date-fns'
 import { motion } from 'framer-motion'
 import {
@@ -28,8 +27,8 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react'
-import { db } from '../db/database'
-import { createId, repo } from '../db/repository'
+import { newUuid } from '../db/supabaseRepository'
+import { usePlannerData } from '../context/DataContext'
 import { useApp } from '../context/AppContext'
 import {
   computeBirthdayInfo,
@@ -79,16 +78,24 @@ export function DashboardPage() {
     return () => window.clearInterval(id)
   }, [])
 
-  const habits = useLiveQuery(() => db.habits.orderBy('sortOrder').toArray(), [])
-  const habitLogs = useLiveQuery(() => db.habitLogs.toArray(), [])
-  const tasks = useLiveQuery(() => db.tasks.toArray(), [])
-  const events = useLiveQuery(() => db.events.toArray(), [])
-  const birthdays = useLiveQuery(() => db.birthdays.toArray(), [])
-  const reminders = useLiveQuery(() => db.reminders.toArray(), [])
-  const goals = useLiveQuery(() => db.goals.toArray(), [])
-  const categories = useLiveQuery(() => db.categories.toArray(), [])
-
-  const isLoading = !habits || !habitLogs || !tasks || !events || !birthdays || !reminders || !goals
+  const {
+    habits,
+    habitLogs,
+    tasks,
+    events,
+    birthdays,
+    reminders,
+    goals,
+    categories,
+    loading: isLoading,
+    setHabitLog,
+    deleteHabitLog,
+    saveReminder,
+    saveTask,
+    saveEvent,
+    saveHabit,
+    saveNote,
+  } = usePlannerData()
 
   const annual = useMemo(() => get2027Progress(todayISO), [todayISO])
   const quote = useMemo(() => getDailyQuote(todayISO), [todayISO])
@@ -183,38 +190,45 @@ export function DashboardPage() {
   }, [reminders])
 
   async function toggleHabitToday(habitId: string) {
-    if (!habitLogs) return
-    const existing = habitLogs.find((l) => l.habitId === habitId && l.date === todayISO)
-    if (existing?.status === 'completed') {
-      await repo.deleteHabitLog(habitId, todayISO)
-      toast('Habit unmarked for today', 'info')
-    } else {
-      await repo.setHabitLog({
-        id: createId('log'),
-        habitId,
-        date: todayISO,
-        status: 'completed',
-        updatedAt: new Date().toISOString(),
-      })
-      const willBeAllDone = todayStats.done + 1 >= todayStats.total && todayStats.total > 0
-      if (willBeAllDone && settings.soundEffects) {
-        triggerCelebration('big')
-        toast('All daily habits completed! Incredible consistency.')
+    try {
+      const existing = habitLogs.find((l) => l.habitId === habitId && l.date === todayISO)
+      if (existing?.status === 'completed') {
+        await deleteHabitLog(habitId, todayISO)
+        toast('Habit unmarked for today', 'info')
       } else {
-        toast('Habit completed!')
+        await setHabitLog({
+          id: newUuid(),
+          habitId,
+          date: todayISO,
+          status: 'completed',
+          updatedAt: new Date().toISOString(),
+        })
+        const willBeAllDone = todayStats.done + 1 >= todayStats.total && todayStats.total > 0
+        if (willBeAllDone && settings.soundEffects) {
+          triggerCelebration('big')
+          toast('All daily habits completed! Incredible consistency.')
+        } else {
+          toast('Habit completed!')
+        }
       }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to update habit', 'error')
     }
   }
 
   async function toggleReminder(id: string, completed: boolean) {
-    const r = reminders?.find((x) => x.id === id)
+    const r = reminders.find((x) => x.id === id)
     if (!r) return
-    await repo.saveReminder({
-      ...r,
-      completed: !completed,
-      completedAt: !completed ? new Date().toISOString() : undefined,
-    })
-    toast(!completed ? 'Reminder completed' : 'Reminder reopened', 'info')
+    try {
+      await saveReminder({
+        ...r,
+        completed: !completed,
+        completedAt: !completed ? new Date().toISOString() : undefined,
+      })
+      toast(!completed ? 'Reminder completed' : 'Reminder reopened', 'info')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to update reminder', 'error')
+    }
   }
 
   function openQuickAdd(type: 'task' | 'event' | 'habit' | 'note') {
@@ -231,74 +245,78 @@ export function DashboardPage() {
     e.preventDefault()
     if (!qtTitle.trim() || !quickModal) return
     const nowIso = new Date().toISOString()
-    if (quickModal === 'task') {
-      await repo.saveTask({
-        id: createId('t'),
-        title: qtTitle.trim(),
-        description: qtDesc.trim(),
-        dueDate: qtDate,
-        dueTime: qtTime || undefined,
-        priority: qtPriority,
-        tags: [],
-        subtasks: [],
-        status: 'todo',
-        recurrence: 'none',
-        order: (tasks?.length ?? 0) + 1,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      })
-      toast('Task added to your planner')
-    } else if (quickModal === 'event') {
-      const cat = categories?.[0]
-      await repo.saveEvent({
-        id: createId('ev'),
-        title: qtTitle.trim(),
-        description: qtDesc.trim(),
-        startDate: qtDate,
-        endDate: qtDate,
-        startTime: qtTime || undefined,
-        endTime: undefined,
-        allDay: !qtTime,
-        categoryId: cat?.id ?? 'cat_personal',
-        color: qtColor,
-        priority: qtPriority,
-        recurrence: 'none',
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      })
-      toast('Event scheduled')
-    } else if (quickModal === 'habit') {
-      await repo.saveHabit({
-        id: createId('hab'),
-        name: qtTitle.trim(),
-        description: qtDesc.trim(),
-        icon: 'Flame',
-        color: qtColor,
-        frequency: 'daily',
-        targetDaysPerWeek: 7,
-        customDays: [0, 1, 2, 3, 4, 5, 6],
-        archived: false,
-        sortOrder: habits?.length ?? 0,
-        createdAt: nowIso,
-      })
-      toast('New habit created')
-    } else if (quickModal === 'note') {
-      await repo.saveNote({
-        id: createId('note'),
-        title: qtTitle.trim(),
-        content: `<p>${qtDesc.trim()}</p>`,
-        plainText: qtDesc.trim(),
-        type: 'note',
-        date: qtDate,
-        folder: 'Quick Notes',
-        tags: [],
-        pinned: false,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      })
-      toast('Quick note saved')
+    try {
+      if (quickModal === 'task') {
+        await saveTask({
+          id: newUuid(),
+          title: qtTitle.trim(),
+          description: qtDesc.trim(),
+          dueDate: qtDate,
+          dueTime: qtTime || undefined,
+          priority: qtPriority,
+          tags: [],
+          subtasks: [],
+          status: 'todo',
+          recurrence: 'none',
+          order: tasks.length + 1,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        })
+        toast('Task added to your planner')
+      } else if (quickModal === 'event') {
+        const cat = categories[0]
+        await saveEvent({
+          id: newUuid(),
+          title: qtTitle.trim(),
+          description: qtDesc.trim(),
+          startDate: qtDate,
+          endDate: qtDate,
+          startTime: qtTime || undefined,
+          endTime: undefined,
+          allDay: !qtTime,
+          categoryId: cat?.id ?? '',
+          color: qtColor,
+          priority: qtPriority,
+          recurrence: 'none',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        })
+        toast('Event scheduled')
+      } else if (quickModal === 'habit') {
+        await saveHabit({
+          id: newUuid(),
+          name: qtTitle.trim(),
+          description: qtDesc.trim(),
+          icon: 'Flame',
+          color: qtColor,
+          frequency: 'daily',
+          targetDaysPerWeek: 7,
+          customDays: [0, 1, 2, 3, 4, 5, 6],
+          archived: false,
+          sortOrder: habits.length,
+          createdAt: nowIso,
+        })
+        toast('New habit created')
+      } else if (quickModal === 'note') {
+        await saveNote({
+          id: newUuid(),
+          title: qtTitle.trim(),
+          content: `<p>${qtDesc.trim()}</p>`,
+          plainText: qtDesc.trim(),
+          type: 'note',
+          date: qtDate,
+          folder: 'Quick Notes',
+          tags: [],
+          pinned: false,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        })
+        toast('Quick note saved')
+      }
+      setQuickModal(null)
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to save item', 'error')
     }
-    setQuickModal(null)
   }
 
   if (isLoading) {

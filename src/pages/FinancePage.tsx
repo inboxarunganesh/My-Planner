@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { format, parseISO } from 'date-fns'
 import {
   Bar,
@@ -23,8 +22,8 @@ import {
   Trash2,
   Wallet,
 } from 'lucide-react'
-import { db } from '../db/database'
-import { createId, repo } from '../db/repository'
+import { newUuid } from '../db/supabaseRepository'
+import { usePlannerData } from '../context/DataContext'
 import { exportTransactionsCSV } from '../db/exportImport'
 import { useApp } from '../context/AppContext'
 import type { Transaction } from '../types/models'
@@ -53,6 +52,7 @@ const PIE_COLORS = ['#2563EB', '#10B981', '#F59E0B', '#EF4444', '#0284C7', '#EC4
 
 export function FinancePage() {
   const { settings, todayISO, toast, confirm } = useApp()
+  const data = usePlannerData()
   const [monthKey, setMonthKey] = useState(todayISO.slice(0, 7))
   const [typeFilter, setTypeFilter] = useState<'all' | 'income' | 'expense'>('all')
 
@@ -71,8 +71,8 @@ export function FinancePage() {
   const [budgetModalOpen, setBudgetModalOpen] = useState(false)
   const [budgetForm, setBudgetForm] = useState({ category: '__total__', limitAmount: '55000' })
 
-  const transactions = useLiveQuery(() => db.transactions.toArray(), []) ?? []
-  const budgets = useLiveQuery(() => db.budgets.toArray(), []) ?? []
+  const transactions = data.transactions
+  const budgets = data.budgets
 
   const monthTxs = useMemo(
     () =>
@@ -164,19 +164,23 @@ export function FinancePage() {
       toast('Enter a valid positive amount', 'error')
       return
     }
-    await repo.saveTransaction({
-      id: editingTx?.id ?? createId('tx'),
-      type: txForm.type,
-      amount,
-      category: txForm.category,
-      description: txForm.description.trim() || txForm.category,
-      date: txForm.date,
-      paymentMethod: txForm.paymentMethod,
-      notes: txForm.notes.trim(),
-      createdAt: editingTx?.createdAt ?? new Date().toISOString(),
-    })
-    setTxModalOpen(false)
-    toast(editingTx ? 'Transaction updated' : 'Transaction added')
+    try {
+      await data.saveTransaction({
+        id: editingTx?.id ?? newUuid(),
+        type: txForm.type,
+        amount,
+        category: txForm.category,
+        description: txForm.description.trim() || txForm.category,
+        date: txForm.date,
+        paymentMethod: txForm.paymentMethod,
+        notes: txForm.notes.trim(),
+        createdAt: editingTx?.createdAt ?? new Date().toISOString(),
+      })
+      setTxModalOpen(false)
+      toast(editingTx ? 'Transaction updated' : 'Transaction added')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to save transaction', 'error')
+    }
   }
 
   async function deleteTx(t: Transaction) {
@@ -187,21 +191,29 @@ export function FinancePage() {
       destructive: true,
     })
     if (!ok) return
-    await repo.deleteTransaction(t.id)
-    toast('Transaction deleted', 'info')
+    try {
+      await data.deleteTransaction(t.id)
+      toast('Transaction deleted', 'info')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to delete transaction', 'error')
+    }
   }
 
   async function saveBudget() {
     const limitAmount = Number(budgetForm.limitAmount)
     if (!Number.isFinite(limitAmount) || limitAmount <= 0) return
-    await repo.saveBudget({
-      id: createId('b'),
-      month: monthKey,
-      category: budgetForm.category,
-      limitAmount,
-    })
-    setBudgetModalOpen(false)
-    toast('Monthly budget updated')
+    try {
+      await data.saveBudget({
+        id: newUuid(),
+        month: monthKey,
+        category: budgetForm.category,
+        limitAmount,
+      })
+      setBudgetModalOpen(false)
+      toast('Monthly budget updated')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to save budget', 'error')
+    }
   }
 
   return (

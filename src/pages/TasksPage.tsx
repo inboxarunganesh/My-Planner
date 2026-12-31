@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import {
   addDays,
   endOfMonth,
@@ -23,8 +22,8 @@ import {
   Tag,
   Trash2,
 } from 'lucide-react'
-import { db } from '../db/database'
-import { createId, repo } from '../db/repository'
+import { newUuid } from '../db/supabaseRepository'
+import { usePlannerData } from '../context/DataContext'
 import { exportTasksCSV } from '../db/exportImport'
 import { useApp } from '../context/AppContext'
 import type { Subtask, Task, TaskPriority, TaskRecurrence, TaskStatus } from '../types/models'
@@ -44,6 +43,7 @@ const COLUMNS: Array<{ id: TaskStatus; title: string; color: string }> = [
 
 export function TasksPage() {
   const { settings, todayISO, toast, confirm } = useApp()
+  const data = usePlannerData()
   const [view, setView] = useState<TaskView>('kanban')
   const [search, setSearch] = useState('')
   const [priorityFilter, setPriorityFilter] = useState<'all' | TaskPriority>('all')
@@ -59,15 +59,15 @@ export function TasksPage() {
     dueDate: todayISO,
     dueTime: '',
     priority: 'medium' as TaskPriority,
-    categoryId: 'cat_personal',
+    categoryId: '',
     tagsText: '',
     status: 'todo' as TaskStatus,
     recurrence: 'none' as TaskRecurrence,
     subtasks: [] as Subtask[],
   })
 
-  const tasks = useLiveQuery(() => db.tasks.orderBy('order').toArray(), []) ?? []
-  const categories = useLiveQuery(() => db.categories.toArray(), []) ?? []
+  const tasks = data.tasks
+  const categories = data.categories
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -102,7 +102,7 @@ export function TasksPage() {
       dueDate: presetDate,
       dueTime: '',
       priority: 'medium',
-      categoryId: categories[0]?.id ?? 'cat_personal',
+      categoryId: categories[0]?.id ?? '',
       tagsText: '',
       status: presetStatus,
       recurrence: 'none',
@@ -136,38 +136,46 @@ export function TasksPage() {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean)
-    await repo.saveTask({
-      id: editing?.id ?? createId('t'),
-      title: form.title.trim(),
-      description: form.description.trim(),
-      dueDate: form.dueDate || undefined,
-      dueTime: form.dueTime || undefined,
-      priority: form.priority,
-      categoryId: form.categoryId || undefined,
-      tags,
-      subtasks: form.subtasks,
-      status: form.status,
-      recurrence: form.recurrence,
-      completedAt:
-        form.status === 'completed' ? editing?.completedAt ?? nowIso : undefined,
-      order: editing?.order ?? tasks.length,
-      createdAt: editing?.createdAt ?? nowIso,
-      updatedAt: nowIso,
-    })
-    setModalOpen(false)
-    toast(editing ? 'Task updated' : 'Task added')
+    try {
+      await data.saveTask({
+        id: editing?.id ?? newUuid(),
+        title: form.title.trim(),
+        description: form.description.trim(),
+        dueDate: form.dueDate || undefined,
+        dueTime: form.dueTime || undefined,
+        priority: form.priority,
+        categoryId: form.categoryId || undefined,
+        tags,
+        subtasks: form.subtasks,
+        status: form.status,
+        recurrence: form.recurrence,
+        completedAt:
+          form.status === 'completed' ? editing?.completedAt ?? nowIso : undefined,
+        order: editing?.order ?? tasks.length,
+        createdAt: editing?.createdAt ?? nowIso,
+        updatedAt: nowIso,
+      })
+      setModalOpen(false)
+      toast(editing ? 'Task updated' : 'Task added')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to save task', 'error')
+    }
   }
 
   async function moveTaskStatus(task: Task, newStatus: TaskStatus) {
     if (task.status === newStatus) return
-    await repo.saveTask({
-      ...task,
-      status: newStatus,
-      completedAt: newStatus === 'completed' ? new Date().toISOString() : undefined,
-    })
-    if (newStatus === 'completed' && settings.soundEffects) {
-      triggerCelebration('subtle')
-      toast(`Completed "${task.title}"`)
+    try {
+      await data.saveTask({
+        ...task,
+        status: newStatus,
+        completedAt: newStatus === 'completed' ? new Date().toISOString() : undefined,
+      })
+      if (newStatus === 'completed' && settings.soundEffects) {
+        triggerCelebration('subtle')
+        toast(`Completed "${task.title}"`)
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to move task', 'error')
     }
   }
 
@@ -175,7 +183,11 @@ export function TasksPage() {
     const subtasks = task.subtasks.map((s) =>
       s.id === subtaskId ? { ...s, completed: !s.completed } : s,
     )
-    await repo.saveTask({ ...task, subtasks })
+    try {
+      await data.saveTask({ ...task, subtasks })
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to update subtask', 'error')
+    }
   }
 
   async function deleteTask(t: Task) {
@@ -186,9 +198,13 @@ export function TasksPage() {
       destructive: true,
     })
     if (!ok) return
-    await repo.deleteTask(t.id)
-    setModalOpen(false)
-    toast('Task deleted', 'info')
+    try {
+      await data.deleteTask(t.id)
+      setModalOpen(false)
+      toast('Task deleted', 'info')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to delete task', 'error')
+    }
   }
 
   const renderTaskCard = (t: Task, draggable = false) => {
@@ -718,7 +734,7 @@ export function TasksPage() {
                       ...f,
                       subtasks: [
                         ...f.subtasks,
-                        { id: createId('sub'), title: newSubtask.trim(), completed: false },
+                        { id: newUuid(), title: newSubtask.trim(), completed: false },
                       ],
                     }))
                     setNewSubtask('')
@@ -733,7 +749,7 @@ export function TasksPage() {
                     ...f,
                     subtasks: [
                       ...f.subtasks,
-                      { id: createId('sub'), title: newSubtask.trim(), completed: false },
+                      { id: newUuid(), title: newSubtask.trim(), completed: false },
                     ],
                   }))
                   setNewSubtask('')

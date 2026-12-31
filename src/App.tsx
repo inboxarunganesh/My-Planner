@@ -1,8 +1,16 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
-import { AppProvider, useApp } from './context/AppContext'
+import { AlertCircle, RefreshCw } from 'lucide-react'
+import { AuthProvider } from './context/AuthContext'
+import { DataProvider, usePlannerData } from './context/DataContext'
+import { AppProvider } from './context/AppContext'
+import { ProtectedRoute } from './components/auth/ProtectedRoute'
 import { AppLayout } from './components/layout/AppLayout'
 import { ConfirmDialog, ToastContainer } from './components/ui/Feedback'
+import { LoginPage } from './pages/auth/LoginPage'
+import { RegisterPage } from './pages/auth/RegisterPage'
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage'
+import { ResetPasswordPage } from './pages/auth/ResetPasswordPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { CalendarPage } from './pages/CalendarPage'
 import { HabitsPage } from './pages/HabitsPage'
@@ -13,49 +21,79 @@ import { FinancePage } from './pages/FinancePage'
 import { AnalyticsPage } from './pages/AnalyticsPage'
 import { SettingsPage } from './pages/SettingsPage'
 
-function AnimatedRoutes() {
+function ProtectedAppShell() {
   const location = useLocation()
-  const { isReady } = useApp()
-
-  if (!isReady) {
-    return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-text-secondary">
-        <div className="w-10 h-10 rounded-2xl accent-gradient flex items-center justify-center text-white font-display font-extrabold text-sm animate-pulse shadow-md">
-          27
-        </div>
-        <p className="text-sm font-medium">Loading your 2027 planner…</p>
-      </div>
-    )
-  }
+  const { loading, error, refresh } = usePlannerData()
 
   return (
-    <AnimatePresence mode="wait">
-      <Routes location={location} key={location.pathname}>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/calendar" element={<CalendarPage />} />
-        <Route path="/habits" element={<HabitsPage />} />
-        <Route path="/goals" element={<GoalsPage />} />
-        <Route path="/tasks" element={<TasksPage />} />
-        <Route path="/notes" element={<NotesPage />} />
-        <Route path="/finance" element={<FinancePage />} />
-        <Route path="/analytics" element={<AnalyticsPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </AnimatePresence>
+    <AppLayout>
+      {error && (
+        <div className="mb-5 p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span className="truncate">Sync error: {error}</span>
+          </div>
+          <button onClick={() => void refresh()} className="btn-secondary text-xs py-1">
+            <RefreshCw className="w-3.5 h-3.5" /> Retry
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-text-secondary">
+          <div className="w-10 h-10 rounded-2xl accent-gradient flex items-center justify-center text-white font-display font-extrabold text-sm animate-pulse shadow-md">
+            27
+          </div>
+          <p className="text-sm font-medium">Syncing your 2027 planner…</p>
+        </div>
+      ) : (
+        <AnimatePresence mode="wait">
+          <Routes location={location} key={location.pathname}>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/habits" element={<HabitsPage />} />
+            <Route path="/goals" element={<GoalsPage />} />
+            <Route path="/tasks" element={<TasksPage />} />
+            <Route path="/notes" element={<NotesPage />} />
+            <Route path="/finance" element={<FinancePage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </AnimatePresence>
+      )}
+    </AppLayout>
   )
 }
 
 export default function App() {
   return (
     <BrowserRouter>
-      <AppProvider>
-        <AppLayout>
-          <AnimatedRoutes />
-        </AppLayout>
-        <ToastContainer />
-        <ConfirmDialog />
-      </AppProvider>
+      <AuthProvider>
+        <DataProvider>
+          <AppProvider>
+            <Routes>
+              {/* Public authentication routes */}
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+              {/* Protected application routes */}
+              <Route
+                path="/*"
+                element={
+                  <ProtectedRoute>
+                    <ProtectedAppShell />
+                  </ProtectedRoute>
+                }
+              />
+            </Routes>
+            <ToastContainer />
+            <ConfirmDialog />
+          </AppProvider>
+        </DataProvider>
+      </AuthProvider>
     </BrowserRouter>
   )
 }

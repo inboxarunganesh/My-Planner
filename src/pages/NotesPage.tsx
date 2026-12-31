@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { addDays, endOfMonth, endOfWeek, format, parseISO, startOfMonth, startOfWeek } from 'date-fns'
 import {
   Bold,
@@ -19,8 +18,8 @@ import {
   Trash2,
   Underline,
 } from 'lucide-react'
-import { db } from '../db/database'
-import { createId, repo } from '../db/repository'
+import { newUuid } from '../db/supabaseRepository'
+import { usePlannerData } from '../context/DataContext'
 import { useApp } from '../context/AppContext'
 import type { DailyReflection, MoodType, Note } from '../types/models'
 import { formatDateDisplay } from '../utils/dates'
@@ -45,7 +44,7 @@ const EMPTY_REFLECTION: DailyReflection = {
 
 export function NotesPage() {
   const { settings, todayISO, toast, confirm } = useApp()
-  const notes = useLiveQuery(() => db.notes.orderBy('updatedAt').reverse().toArray(), []) ?? []
+  const { notes, saveNote, deleteNote } = usePlannerData()
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
@@ -130,52 +129,64 @@ export function NotesPage() {
   }, [notes])
 
   async function createNew(kind: 'note' | 'journal', forDate = todayISO) {
-    const nowIso = new Date().toISOString()
-    const newNote: Note = {
-      id: createId('note'),
-      title: kind === 'journal' ? `Daily Reflection — ${formatDateDisplay(forDate, settings.dateFormat)}` : 'Untitled Note',
-      content: '',
-      plainText: '',
-      type: kind,
-      date: forDate,
-      folder: kind === 'journal' ? 'Daily Journal' : 'Quick Notes',
-      tags: kind === 'journal' ? ['Reflection'] : [],
-      pinned: false,
-      mood: kind === 'journal' ? 'good' : undefined,
-      reflection: kind === 'journal' ? { ...EMPTY_REFLECTION } : undefined,
-      createdAt: nowIso,
-      updatedAt: nowIso,
+    try {
+      const nowIso = new Date().toISOString()
+      const newNote: Note = {
+        id: newUuid(),
+        title: kind === 'journal' ? `Daily Reflection — ${formatDateDisplay(forDate, settings.dateFormat)}` : 'Untitled Note',
+        content: '',
+        plainText: '',
+        type: kind,
+        date: forDate,
+        folder: kind === 'journal' ? 'Daily Journal' : 'Quick Notes',
+        tags: kind === 'journal' ? ['Reflection'] : [],
+        pinned: false,
+        mood: kind === 'journal' ? 'good' : undefined,
+        reflection: kind === 'journal' ? { ...EMPTY_REFLECTION } : undefined,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      }
+      const saved = await saveNote(newNote)
+      loadNoteIntoEditor(saved)
+      toast(kind === 'journal' ? 'New journal entry created' : 'New note created')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to create entry', 'error')
     }
-    await repo.saveNote(newNote)
-    loadNoteIntoEditor(newNote)
-    toast(kind === 'journal' ? 'New journal entry created' : 'New note created')
   }
 
   async function saveCurrent() {
     if (!selectedId) return
-    const html = editorRef.current?.innerHTML ?? ''
-    const plain = editorRef.current?.textContent ?? ''
-    const tags = tagsText
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-    await repo.saveNote({
-      id: selectedId,
-      title: title.trim() || 'Untitled',
-      content: html,
-      plainText: plain,
-      type,
-      date,
-      folder: folder.trim() || 'Quick Notes',
-      tags,
-      pinned,
-      mood: type === 'journal' ? mood : undefined,
-      reflection: type === 'journal' ? reflection : undefined,
-      createdAt: selectedNote?.createdAt ?? new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    })
-    setDirty(false)
-    toast('Saved')
+    try {
+      const html = editorRef.current?.innerHTML ?? ''
+      const plain = editorRef.current?.textContent ?? ''
+      const tags = tagsText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+      const saved = await saveNote(
+        {
+          id: selectedId,
+          title: title.trim() || 'Untitled',
+          content: html,
+          plainText: plain,
+          type,
+          date,
+          folder: folder.trim() || 'Quick Notes',
+          tags,
+          pinned,
+          mood: type === 'journal' ? mood : undefined,
+          reflection: type === 'journal' ? reflection : undefined,
+          createdAt: selectedNote?.createdAt ?? new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+        selectedNote?.type,
+      )
+      setSelectedId(saved.id)
+      setDirty(false)
+      toast('Saved to cloud')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to save entry', 'error')
+    }
   }
 
   async function deleteCurrent() {
@@ -187,9 +198,13 @@ export function NotesPage() {
       destructive: true,
     })
     if (!ok) return
-    await repo.deleteNote(selectedNote.id)
-    setSelectedId(null)
-    toast('Note deleted', 'info')
+    try {
+      await deleteNote(selectedNote.id, selectedNote.type)
+      setSelectedId(null)
+      toast('Note deleted', 'info')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to delete entry', 'error')
+    }
   }
 
   function execFormat(command: string, value?: string) {

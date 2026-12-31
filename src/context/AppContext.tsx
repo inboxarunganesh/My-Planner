@@ -1,8 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '../db/database'
-import { repo } from '../db/repository'
-import { ensureSeeded } from '../db/seed'
+import { useAuth } from './AuthContext'
+import { usePlannerData } from './DataContext'
 import { ACCENT_PRESETS, DEFAULT_SETTINGS, type AppSettings } from '../types/models'
 import { getTodayISO } from '../utils/dates'
 
@@ -42,28 +40,27 @@ interface AppContextValue {
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
+const LOCAL_THEME_KEY = 'my2027_ui_theme'
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [isReady, setIsReady] = useState(false)
+  const { user } = useAuth()
+  const data = usePlannerData()
+
+  const [localTheme, setLocalTheme] = useState<'light' | 'dark' | 'system'>(() => {
+    try {
+      const saved = localStorage.getItem(LOCAL_THEME_KEY)
+      if (saved === 'light' || saved === 'dark' || saved === 'system') return saved
+    } catch {
+      // ignore storage errors
+    }
+    return 'light'
+  })
+
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null)
   const [systemPrefersDark, setSystemPrefersDark] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)').matches : false,
   )
-
-  useEffect(() => {
-    let mounted = true
-    ensureSeeded()
-      .catch((err) => {
-        console.error('Failed to seed My 2027 DB:', err)
-      })
-      .finally(() => {
-        if (mounted) setIsReady(true)
-      })
-    return () => {
-      mounted = false
-    }
-  }, [])
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)')
@@ -72,8 +69,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => mq.removeEventListener('change', listener)
   }, [])
 
-  const liveSettings = useLiveQuery(() => db.settings.get('user_settings'), [])
-  const settings = liveSettings ?? DEFAULT_SETTINGS
+  const settings: AppSettings = user
+    ? data.settings
+    : { ...DEFAULT_SETTINGS, theme: localTheme }
 
   const resolvedTheme: 'light' | 'dark' =
     settings.theme === 'system' ? (systemPrefersDark ? 'dark' : 'light') : settings.theme
@@ -96,15 +94,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const todayISO = useMemo(() => getTodayISO(settings.timezone || 'Asia/Kolkata'), [settings.timezone])
 
-  const updateSettings = useCallback(async (patch: Partial<AppSettings>) => {
-    await repo.updateSettings(patch)
-  }, [])
-
-  const toggleTheme = useCallback(async () => {
-    const next = resolvedTheme === 'dark' ? 'light' : 'dark'
-    await repo.updateSettings({ theme: next })
-  }, [resolvedTheme])
-
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id))
   }, [])
@@ -114,8 +103,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setToasts((prev) => [...prev.slice(-3), { id, message, variant }])
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id))
-    }, 3400)
+    }, 3600)
   }, [])
+
+  const updateSettings = useCallback(
+    async (patch: Partial<AppSettings>) => {
+      if (patch.theme) {
+        setLocalTheme(patch.theme)
+        try {
+          localStorage.setItem(LOCAL_THEME_KEY, patch.theme)
+        } catch {
+          // ignore
+        }
+      }
+      if (!user) return
+      try {
+        await data.updateSettings(patch)
+      } catch (err) {
+        toast(err instanceof Error ? err.message : 'Failed to save preferences', 'error')
+      }
+    },
+    [user, data.updateSettings, toast],
+  )
+
+  const toggleTheme = useCallback(async () => {
+    const next = resolvedTheme === 'dark' ? 'light' : 'dark'
+    await updateSettings({ theme: next })
+  }, [resolvedTheme, updateSettings])
 
   const confirm = useCallback((options: ConfirmOptions) => {
     return new Promise<boolean>((resolve) => {
@@ -135,7 +149,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<AppContextValue>(
     () => ({
-      isReady,
+      isReady: !user || !data.loading,
       settings,
       resolvedTheme,
       todayISO,
@@ -149,7 +163,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       resolveConfirm,
     }),
     [
-      isReady,
+      user,
+      data.loading,
       settings,
       resolvedTheme,
       todayISO,
