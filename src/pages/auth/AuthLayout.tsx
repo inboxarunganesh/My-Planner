@@ -41,7 +41,7 @@ export function AuthLayout({
 
       {/* Minimal Top Brand Bar */}
       <header className="relative z-10 flex items-center justify-between px-6 sm:px-10 h-20">
-        <div className="inline-flex items-center rounded-2xl bg-[#F8FBF9]/95 px-3.5 py-2 shadow-lg ring-1 ring-white/35 backdrop-blur-md">
+        <div className="inline-flex items-center rounded-2xl bg-[#DAF1DE] px-3.5 py-2 shadow-lg">
           <img
             src={focusedYearLogo}
             alt="FocusedYear"

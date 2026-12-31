@@ -161,7 +161,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             title={isCollapsed ? 'FocusedYear' : undefined}
           >
             {isCollapsed ? (
-              <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#F8FBF9] p-1.5 shadow-sm ring-1 ring-white/25 transition-transform duration-150 group-hover:scale-105">
+              <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#DAF1DE] p-1.5 shadow-sm transition-transform duration-150 group-hover:scale-105">
                 <img
                   src={focusedYearIcon}
                   alt="FocusedYear"
@@ -169,7 +169,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 />
               </span>
             ) : (
-              <span className="inline-flex items-center rounded-xl bg-[#F8FBF9] px-3 py-1.5 shadow-sm ring-1 ring-white/25 transition-transform duration-150 group-hover:scale-[1.02]">
+              <span className="inline-flex items-center rounded-xl bg-[#DAF1DE] px-3 py-1.5 shadow-sm transition-transform duration-150 group-hover:scale-[1.02]">
                 <img
                   src={focusedYearLogo}
                   alt="FocusedYear"
