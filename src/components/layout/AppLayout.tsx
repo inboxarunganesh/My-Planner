@@ -26,6 +26,8 @@ import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../context/AuthContext'
 import { get2027Progress, getClockString } from '../../utils/dates'
 import { cn } from '../../utils/cn'
+import focusedYearLogo from '../../assets/focused-year-logo.png'
+import focusedYearIcon from '../../assets/focused-year-icon.png'
 
 import type { LucideIcon } from 'lucide-react'
 
@@ -154,20 +156,26 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         >
           <button
             onClick={() => navigate('/')}
-            className="flex items-center gap-2.5 text-left group"
+            className="flex items-center text-left group min-w-0 focus:outline-none"
+            aria-label="Go to dashboard"
+            title={isCollapsed ? 'FocusedYear' : undefined}
           >
-            <div className="w-9 h-9 rounded-xl bg-[#DAF1DE] flex items-center justify-center text-[#051F20] font-display font-extrabold text-sm tracking-tight shadow-sm shrink-0">
-              27
-            </div>
-            {!isCollapsed && (
-              <div className="leading-tight">
-                <div className="font-display font-bold text-[15px] tracking-tight text-white">
-                  My 2027
-                </div>
-                <div className="text-[10px] font-semibold text-[#8EB69B] tracking-[0.12em] uppercase">
-                  Life Planner
-                </div>
-              </div>
+            {isCollapsed ? (
+              <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#F8FBF9] p-1.5 shadow-sm ring-1 ring-white/25 transition-transform duration-150 group-hover:scale-105">
+                <img
+                  src={focusedYearIcon}
+                  alt="FocusedYear"
+                  className="w-full h-full object-contain select-none"
+                />
+              </span>
+            ) : (
+              <span className="inline-flex items-center rounded-xl bg-[#F8FBF9] px-3 py-1.5 shadow-sm ring-1 ring-white/25 transition-transform duration-150 group-hover:scale-[1.02]">
+                <img
+                  src={focusedYearLogo}
+                  alt="FocusedYear"
+                  className="h-8 w-auto object-contain select-none"
+                />
+              </span>
             )}
           </button>
 
@@ -343,9 +351,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="font-display font-bold text-base sm:text-lg text-text-primary truncate tracking-tight">
                 {activeItem.label}
-              </span>
-              <span className="hidden sm:inline-block text-[10.5px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-accent-soft text-accent border border-accent-border">
-                IST
               </span>
             </div>
           </div>

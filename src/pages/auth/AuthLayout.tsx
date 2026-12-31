@@ -2,6 +2,7 @@ import React from 'react'
 import { motion } from 'framer-motion'
 import { CheckCircle2, ShieldCheck } from 'lucide-react'
 import botanicalBg from '../../assets/auth-botanical.jpg'
+import focusedYearLogo from '../../assets/focused-year-logo.png'
 
 const HIGHLIGHTS = [
   'Plan your entire 2027 calendar, birthdays & smart reminders',
@@ -40,18 +41,12 @@ export function AuthLayout({
 
       {/* Minimal Top Brand Bar */}
       <header className="relative z-10 flex items-center justify-between px-6 sm:px-10 h-20">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#DAF1DE] flex items-center justify-center text-[#051F20] font-display font-extrabold text-sm tracking-tight shadow-md">
-            27
-          </div>
-          <div className="leading-tight">
-            <div className="font-display font-bold text-base tracking-tight text-white">
-              My 2027
-            </div>
-            <div className="text-[10px] font-semibold text-[#8EB69B] tracking-[0.14em] uppercase">
-              Personal Life Planner
-            </div>
-          </div>
+        <div className="inline-flex items-center rounded-2xl bg-[#F8FBF9]/95 px-3.5 py-2 shadow-lg ring-1 ring-white/35 backdrop-blur-md">
+          <img
+            src={focusedYearLogo}
+            alt="FocusedYear"
+            className="h-7 sm:h-8 w-auto object-contain select-none"
+          />
         </div>
         <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-medium text-[#DAF1DE]/80 px-3 py-1.5 rounded-full bg-white/8 border border-white/15 backdrop-blur-md">
           <ShieldCheck className="w-3.5 h-3.5 text-[#8EB69B]" />
