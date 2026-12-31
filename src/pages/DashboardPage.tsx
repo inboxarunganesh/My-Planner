@@ -4,7 +4,7 @@ import { addDays, differenceInCalendarDays, format, parseISO, subDays } from 'da
 import { motion } from 'framer-motion'
 import {
   Bar,
-  BarChar,
+  BarChart,
   Cell,
   ResponsiveContainer,
   Tooltip,
