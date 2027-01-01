@@ -150,13 +150,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         {/* Brand Header */}
         <div
           className={cn(
-            'h-[72px] flex items-center border-b border-white/10 px-4 shrink-0',
-            isCollapsed ? 'justify-center px-2' : 'justify-between',
+            'h-[80px] flex items-center border-b border-white/10 shrink-0',
+            isCollapsed ? 'justify-center px-2' : 'justify-between gap-1.5 pl-3.5 pr-2.5',
           )}
         >
           <button
             onClick={() => navigate('/')}
-            className="flex items-center text-left group min-w-0 focus:outline-none"
+            className={cn(
+              'flex items-center text-left group min-w-0 focus:outline-none',
+              !isCollapsed && 'flex-1',
+            )}
             aria-label="Go to dashboard"
             title={isCollapsed ? 'Photogravic' : undefined}
           >
@@ -164,13 +167,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               <img
                 src={photogravicIcon}
                 alt="Photogravic"
-                className="w-10 h-10 object-contain select-none rounded-[10px] shadow-md transition-transform duration-150 group-hover:scale-105"
+                className="w-11 h-11 object-contain select-none rounded-[11px] shadow-md transition-transform duration-150 group-hover:scale-105"
               />
             ) : (
               <img
                 src={photogravicLogo}
                 alt="Photogravic.com"
-                className="h-10 w-auto max-w-[180px] object-contain select-none transition-transform duration-150 group-hover:scale-[1.02]"
+                className={cn(
+                  'h-auto w-full object-contain object-left select-none transition-transform duration-150 group-hover:scale-[1.02]',
+                  isMobile ? 'max-w-[216px]' : 'max-w-[210px]',
+                )}
               />
             )}
           </button>
@@ -178,7 +184,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           {!isMobile && !isCollapsed && (
             <button
               onClick={() => setCollapsed(true)}
-              className="p-1.5 rounded-lg text-[#8EB69B] hover:text-white hover:bg-white/10 transition-colors"
+              className="p-1.5 rounded-lg text-[#8EB69B] hover:text-white hover:bg-white/10 transition-colors shrink-0"
               title="Collapse sidebar"
               aria-label="Collapse sidebar"
             >
@@ -188,7 +194,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           {isMobile && (
             <button
               onClick={() => setMobileOpen(false)}
-              className="p-1.5 rounded-lg text-[#8EB69B] hover:text-white hover:bg-white/10"
+              className="p-1.5 rounded-lg text-[#8EB69B] hover:text-white hover:bg-white/10 shrink-0"
               aria-label="Close navigation"
             >
               <X className="w-4 h-4" />
@@ -296,7 +302,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       <aside
         className={cn(
           'hidden lg:block sticky top-0 h-screen shrink-0 transition-[width] duration-200 ease-out z-30 shadow-xl',
-          collapsed ? 'w-[76px]' : 'w-[258px]',
+          collapsed ? 'w-[76px]' : 'w-[272px]',
         )}
         style={{
           background: 'linear-gradient(180deg, var(--bg-sidebar) 0%, var(--bg-sidebar-deep) 100%)',
@@ -321,7 +327,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-              className="relative z-10 w-[268px] h-full shadow-2xl"
+              className="relative z-10 w-[280px] h-full shadow-2xl"
               style={{
                 background: 'linear-gradient(180deg, var(--bg-sidebar) 0%, var(--bg-sidebar-deep) 100%)',
               }}

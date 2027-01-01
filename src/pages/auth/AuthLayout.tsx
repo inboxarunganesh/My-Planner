@@ -40,11 +40,11 @@ export function AuthLayout({
       />
 
       {/* Minimal Top Brand Bar */}
-      <header className="relative z-10 flex items-center justify-between px-6 sm:px-10 h-22">
+      <header className="relative z-10 flex items-center justify-between px-6 sm:px-10 h-24 sm:h-28">
         <img
           src={photogravicLogo}
           alt="Photogravic.com"
-          className="h-9 sm:h-11 w-auto object-contain select-none drop-shadow-[0_2px_10px_rgba(0,0,0,0.28)]"
+          className="h-12 sm:h-16 lg:h-[72px] w-auto max-w-[72vw] object-contain object-left select-none drop-shadow-[0_2px_12px_rgba(0,0,0,0.32)]"
         />
         <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-medium text-[#DAF1DE]/80 px-3 py-1.5 rounded-full bg-white/8 border border-white/15 backdrop-blur-md">
           <ShieldCheck className="w-3.5 h-3.5 text-[#8EB69B]" />
