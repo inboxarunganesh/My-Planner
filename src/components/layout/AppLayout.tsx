@@ -26,8 +26,8 @@ import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../context/AuthContext'
 import { get2027Progress, getClockString } from '../../utils/dates'
 import { cn } from '../../utils/cn'
-import focusedYearLogo from '../../assets/focused-year-logo.png'
-import focusedYearIcon from '../../assets/focused-year-icon.png'
+import photogravicLogo from '../../assets/photogravic-logo.png'
+import photogravicIcon from '../../assets/photogravic-icon.png'
 
 import type { LucideIcon } from 'lucide-react'
 
@@ -158,24 +158,20 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             onClick={() => navigate('/')}
             className="flex items-center text-left group min-w-0 focus:outline-none"
             aria-label="Go to dashboard"
-            title={isCollapsed ? 'FocusedYear' : undefined}
+            title={isCollapsed ? 'Photogravic' : undefined}
           >
             {isCollapsed ? (
-              <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#DAF1DE] p-1.5 shadow-sm transition-transform duration-150 group-hover:scale-105">
-                <img
-                  src={focusedYearIcon}
-                  alt="FocusedYear"
-                  className="w-full h-full object-contain select-none"
-                />
-              </span>
+              <img
+                src={photogravicIcon}
+                alt="Photogravic"
+                className="w-10 h-10 object-contain select-none rounded-[10px] shadow-md transition-transform duration-150 group-hover:scale-105"
+              />
             ) : (
-              <span className="inline-flex items-center rounded-xl bg-[#DAF1DE] px-3 py-1.5 shadow-sm transition-transform duration-150 group-hover:scale-[1.02]">
-                <img
-                  src={focusedYearLogo}
-                  alt="FocusedYear"
-                  className="h-8 w-auto object-contain select-none"
-                />
-              </span>
+              <img
+                src={photogravicLogo}
+                alt="Photogravic.com"
+                className="h-10 w-auto max-w-[180px] object-contain select-none transition-transform duration-150 group-hover:scale-[1.02]"
+              />
             )}
           </button>
 

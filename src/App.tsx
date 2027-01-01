@@ -7,6 +7,7 @@ import { AppProvider } from './context/AppContext'
 import { ProtectedRoute } from './components/auth/ProtectedRoute'
 import { AppLayout } from './components/layout/AppLayout'
 import { ConfirmDialog, ToastContainer } from './components/ui/Feedback'
+import { CoffeeLoader } from './components/ui/CoffeeLoader'
 import { LoginPage } from './pages/auth/LoginPage'
 import { RegisterPage } from './pages/auth/RegisterPage'
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage'
@@ -43,12 +44,7 @@ function ProtectedAppShell() {
       )}
 
       {loading ? (
-        <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-text-secondary">
-          <div className="w-11 h-11 rounded-2xl accent-gradient flex items-center justify-center text-[#DAF1DE] font-display font-extrabold text-sm animate-pulse shadow-md">
-            27
-          </div>
-          <p className="text-sm font-medium">Syncing your 2027 planner…</p>
-        </div>
+        <CoffeeLoader />
       ) : (
         <AnimatePresence mode="wait">
           <Routes location={location} key={location.pathname}>

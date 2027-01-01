@@ -43,7 +43,7 @@ export function ResetPasswordPage() {
       subtitle={
         done
           ? 'Your password has been changed securely. Redirecting to your dashboard…'
-          : 'Choose a strong new password for your My 2027 account.'
+          : 'Choose a strong new password for your account.'
       }
       footer={
         <Link to="/login" className="font-semibold text-accent hover:underline">

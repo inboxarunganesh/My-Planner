@@ -2,6 +2,7 @@ import React from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { CoffeeLoader } from '../ui/CoffeeLoader'
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading, isConfigured, isPasswordRecovery } = useAuth()
@@ -30,14 +31,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-canvas text-text-secondary">
-        <div className="w-10 h-10 rounded-2xl accent-gradient flex items-center justify-center text-white font-display font-extrabold text-sm animate-pulse shadow-md">
-          27
-        </div>
-        <p className="text-sm font-medium">Checking your session…</p>
-      </div>
-    )
+    return <CoffeeLoader fullScreen />
   }
 
   if (isPasswordRecovery && location.pathname !== '/reset-password') {

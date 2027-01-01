@@ -2,7 +2,7 @@ import React from 'react'
 import { motion } from 'framer-motion'
 import { CheckCircle2, ShieldCheck } from 'lucide-react'
 import botanicalBg from '../../assets/auth-botanical.jpg'
-import focusedYearLogo from '../../assets/focused-year-logo.png'
+import photogravicLogo from '../../assets/photogravic-logo.png'
 
 const HIGHLIGHTS = [
   'Plan your entire 2027 calendar, birthdays & smart reminders',
@@ -40,14 +40,12 @@ export function AuthLayout({
       />
 
       {/* Minimal Top Brand Bar */}
-      <header className="relative z-10 flex items-center justify-between px-6 sm:px-10 h-20">
-        <div className="inline-flex items-center rounded-2xl bg-[#DAF1DE] px-3.5 py-2 shadow-lg">
-          <img
-            src={focusedYearLogo}
-            alt="FocusedYear"
-            className="h-7 sm:h-8 w-auto object-contain select-none"
-          />
-        </div>
+      <header className="relative z-10 flex items-center justify-between px-6 sm:px-10 h-22">
+        <img
+          src={photogravicLogo}
+          alt="Photogravic.com"
+          className="h-9 sm:h-11 w-auto object-contain select-none drop-shadow-[0_2px_10px_rgba(0,0,0,0.28)]"
+        />
         <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-medium text-[#DAF1DE]/80 px-3 py-1.5 rounded-full bg-white/8 border border-white/15 backdrop-blur-md">
           <ShieldCheck className="w-3.5 h-3.5 text-[#8EB69B]" />
           <span>Supabase Secured</span>
@@ -65,14 +63,14 @@ export function AuthLayout({
         >
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#DAF1DE]/12 border border-[#DAF1DE]/20 text-[11px] font-bold uppercase tracking-[0.12em] text-[#DAF1DE]">
             <span className="w-1.5 h-1.5 rounded-full bg-[#D9A441]" />
-            Your 2027 Command Center
+            Personal Growth · Daily Habits
           </div>
           <h2 className="text-4xl xl:text-[46px] font-display font-extrabold tracking-tight text-white leading-[1.08]">
-            Your calm space for an intentional year.
+            Shape your days. Grow into your best year.
           </h2>
           <p className="text-[15px] text-[#DAF1DE]/80 leading-relaxed max-w-md">
-            Design your days, track meaningful progress, reflect every Sunday, and keep every goal
-            and milestone quietly in sync across devices.
+            Organize your life, build meaningful daily habits, and move steadily toward the goals
+            and milestones that matter most.
           </p>
           <ul className="space-y-3 pt-2">
             {HIGHLIGHTS.map((item) => (
