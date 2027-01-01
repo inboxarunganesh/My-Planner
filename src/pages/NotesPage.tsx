@@ -54,13 +54,11 @@ export function NotesPage() {
   const { settings, todayISO, toast, confirm } = useApp()
   const { notes, saveNote, deleteNote } = usePlannerData()
   const [searchParams, setSearchParams] = useSearchParams()
-  const initialTab = (searchParams.get('tab') as JournalTab) || 'journal'
-  const [activeTab, setActiveTab] = useState<JournalTab>(
-    ['journal', 'nutrition', 'progress'].includes(initialTab) ? initialTab : 'journal',
-  )
+  const tabParam = searchParams.get('tab')
+  const activeTab: JournalTab =
+    tabParam === 'nutrition' || tabParam === 'progress' ? tabParam : 'journal'
 
   function switchTab(next: JournalTab) {
-    setActiveTab(next)
     setSearchParams(next === 'journal' ? {} : { tab: next }, { replace: true })
   }
 

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
+  Activity,
   BarChart3,
   BookOpenText,
   CalendarDays,
@@ -19,6 +20,7 @@ import {
   Sun,
   Target,
   Trophy,
+  Utensils,
   Wallet,
   X,
 } from 'lucide-react'
@@ -36,12 +38,15 @@ interface NavItem {
   label: string
   icon: LucideIcon
   end?: boolean
+  matchSearch?: string
 }
 
 const MENU_ITEMS: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays },
   { to: '/habits', label: 'Habits', icon: Flame },
+  { to: '/notes?tab=nutrition', label: 'Nutrition Log', icon: Utensils, matchSearch: '?tab=nutrition' },
+  { to: '/notes?tab=progress', label: 'Daily Progress', icon: Activity, matchSearch: '?tab=progress' },
   { to: '/goals', label: 'Goals', icon: Target },
   { to: '/tasks', label: 'Tasks', icon: CheckSquare },
   { to: '/notes', label: 'Notes & Journal', icon: BookOpenText },
@@ -57,6 +62,17 @@ const GROWTH_ITEMS: NavItem[] = [
 ]
 
 const ALL_NAV_ITEMS: NavItem[] = [...MENU_ITEMS, ...GROWTH_ITEMS]
+
+function isNavItemActive(item: NavItem, pathname: string, search: string): boolean {
+  if (item.matchSearch) {
+    const basePath = item.to.split('?')[0]
+    return pathname === basePath && search === item.matchSearch
+  }
+  if (item.to === '/notes') {
+    return pathname === '/notes' && search !== '?tab=nutrition' && search !== '?tab=progress'
+  }
+  return item.end ? pathname === item.to : pathname.startsWith(item.to)
+}
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const { settings, resolvedTheme, toggleTheme, todayISO, toast } = useApp()
@@ -84,12 +100,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setMobileOpen(false)
     window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [location.pathname])
+  }, [location.pathname, location.search])
 
   const annual = get2027Progress(todayISO)
   const clockStr = getClockString(now, settings.timezone, settings.timeFormat)
   const activeItem =
-    ALL_NAV_ITEMS.find((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to))) ??
+    ALL_NAV_ITEMS.find((n) => isNavItemActive(n, location.pathname, location.search)) ??
     MENU_ITEMS[0]
 
   const renderGroup = (
@@ -106,9 +122,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       )}
       {items.map((item) => {
         const Icon = item.icon
-        const isActive = item.end
-          ? location.pathname === item.to
-          : location.pathname.startsWith(item.to)
+        const isActive = isNavItemActive(item, location.pathname, location.search)
         return (
           <NavLink
             key={item.to}
