@@ -57,6 +57,9 @@ export function SettingsPage() {
     visionItems,
     countdowns,
     weeklyReflections,
+    nutritionItems,
+    nutritionLogs,
+    dailyProgressLogs,
     saveCategory,
     deleteCategory,
     importBackup,
@@ -422,6 +425,9 @@ export function SettingsPage() {
                 visionItems,
                 countdowns,
                 weeklyReflections,
+                nutritionItems,
+                nutritionLogs,
+                dailyProgressLogs,
                 settings: [settings],
               })
               toast('Full JSON backup downloaded')

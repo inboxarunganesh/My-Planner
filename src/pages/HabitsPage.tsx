@@ -30,7 +30,7 @@ import { usePlannerData } from '../context/DataContext'
 import { exportHabitsCSV } from '../db/exportImport'
 import { useApp } from '../context/AppContext'
 import type { Habit, HabitFrequency, HabitLogStatus } from '../types/models'
-import { getAllDatesInYear, formatDateDisplay } from '../utils/dates'
+import { formatDateDisplay } from '../utils/dates'
 import {
   computeHabitStats,
   isHabitScheduledOnDate,
@@ -46,6 +46,7 @@ import {
 } from '../components/ui/MotionPrimitives'
 import { Modal, SlideOver } from '../components/ui/Modal'
 import { DatePicker } from '../components/ui/DatePicker'
+import { ConsistencyHeatmap } from '../components/ui/ConsistencyHeatmap'
 import { cn } from '../utils/cn'
 
 const HABIT_COLORS = [
@@ -133,27 +134,6 @@ export function HabitsPage() {
       totalCompleted,
     }
   }, [activeHabits, selectedDate, logIndex, habitStatsMap])
-
-  // Full-year heatmap dates grouped into weeks (GitHub style)
-  const heatmapData = useMemo(() => {
-    const allDates = getAllDatesInYear(heatmapYear)
-    const firstDow = parseISO(allDates[0]).getDay()
-    const cells: Array<{ date: string | null; count: number; total: number; ratio: number }> = []
-    for (let i = 0; i < firstDow; i++) {
-      cells.push({ date: null, count: 0, total: 0, ratio: -1 })
-    }
-    for (const d of allDates) {
-      const total = activeHabits.length
-      const count = activeHabits.filter((h) => logIndex.get(`${h.id}__${d}`)?.status === 'completed').length
-      const ratio = total === 0 ? 0 : count / total
-      cells.push({ date: d, count, total, ratio })
-    }
-    const weeks: Array<typeof cells> = []
-    for (let i = 0; i < cells.length; i += 7) {
-      weeks.push(cells.slice(i, i + 7))
-    }
-    return weeks
-  }, [heatmapYear, activeHabits, logIndex])
 
   // Monthly comparison chart data for heatmapYear
   const monthlyChartData = useMemo(() => {
@@ -308,15 +288,6 @@ export function HabitsPage() {
     }
   }
 
-  const heatColor = (ratio: number) => {
-    if (ratio < 0) return 'transparent'
-    if (ratio === 0) return 'var(--bg-surface-muted)'
-    if (ratio < 0.25) return 'rgba(142, 182, 155, 0.35)'
-    if (ratio < 0.5) return 'rgba(63, 125, 104, 0.55)'
-    if (ratio < 0.8) return 'rgba(35, 83, 71, 0.8)'
-    return '#163832'
-  }
-
   return (
     <PageTransition>
       {/* Header Controls */}
@@ -401,87 +372,33 @@ export function HabitsPage() {
         </div>
       </section>
 
-      {/* GitHub-Style Full-Year Contribution Heatmap */}
-      <section className="card p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+      {/* 6-Month Purple Consistency Heatmap */}
+      <ConsistencyHeatmap
+        habits={activeHabits}
+        logs={logs}
+        selectedDate={selectedDate}
+        todayISO={todayISO}
+        weekStartsOn={settings.weekStartsOn}
+        dateFormat={settings.dateFormat}
+        onSelectDate={setSelectedDate}
+        onWindowYearChange={setHeatmapYear}
+      />
+
+      {/* Compact Daily Checklist */}
+      <section className="card p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div>
-            <h2 className="text-base font-bold text-text-primary">
-              {heatmapYear} Consistency Heatmap
+            <h2 className="text-[15px] font-bold text-text-primary leading-tight">
+              Daily Habit Checklist
             </h2>
-            <p className="text-xs text-text-secondary">
-              Darker green represents a higher percentage of habits completed that day
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="inline-flex p-0.5 rounded-lg bg-surface-muted border border-border-subtle">
-              {[2026, 2027].map((yr) => (
-                <button
-                  key={yr}
-                  onClick={() => setHeatmapYear(yr)}
-                  className={cn(
-                    'px-2.5 py-1 rounded-md text-xs font-mono font-semibold',
-                    heatmapYear === yr ? 'bg-surface text-accent shadow-xs' : 'text-text-secondary',
-                  )}
-                >
-                  {yr}
-                </button>
-              ))}
-            </div>
-            <div className="hidden sm:flex items-center gap-1 text-[10.5px] text-text-muted">
-              <span>Less</span>
-              {[0, 0.2, 0.45, 0.7, 1].map((r, i) => (
-                <span
-                  key={i}
-                  className="w-3 h-3 rounded-[3px] border border-border-subtle"
-                  style={{ backgroundColor: heatColor(r) }}
-                />
-              ))}
-              <span>More</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto pb-2">
-          <div className="inline-flex gap-1 min-w-max">
-            {heatmapData.map((week, wIdx) => (
-              <div key={wIdx} className="flex flex-col gap-1">
-                {week.map((cell, cIdx) => (
-                  <button
-                    key={cIdx}
-                    disabled={!cell.date}
-                    onClick={() => cell.date && setSelectedDate(cell.date)}
-                    title={
-                      cell.date
-                        ? `${formatDateDisplay(cell.date, settings.dateFormat)}: ${cell.count}/${cell.total} habits completed`
-                        : undefined
-                    }
-                    className={cn(
-                      'w-3 h-3 rounded-[3px] transition-transform hover:scale-125',
-                      cell.date === selectedDate && 'ring-2 ring-accent ring-offset-1 ring-offset-surface',
-                      !cell.date && 'pointer-events-none',
-                    )}
-                    style={{ backgroundColor: heatColor(cell.ratio) }}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Daily Checklist */}
-      <section className="card p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold text-text-primary">Daily Habit Checklist</h2>
-            <p className="text-xs text-text-secondary">
-              Mark habits as Completed, Skipped, or Missed — click a habit title for complete history
+            <p className="text-[11.5px] text-text-secondary">
+              Click a title for full history · Completed, Skipped, or Missed
             </p>
           </div>
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setSelectedDate(format(subDays(parseISO(selectedDate), 1), 'yyyy-MM-dd'))}
-              className="p-1.5 rounded-lg border border-border-subtle hover:bg-surface-muted"
+              className="p-1 rounded-lg border border-border-subtle hover:bg-surface-muted"
               aria-label="Previous day"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -489,11 +406,11 @@ export function HabitsPage() {
             <DatePicker
               value={selectedDate}
               onChange={setSelectedDate}
-              className="w-[158px]"
+              className="w-[152px]"
             />
             <button
               onClick={() => setSelectedDate(format(addDays(parseISO(selectedDate), 1), 'yyyy-MM-dd'))}
-              className="p-1.5 rounded-lg border border-border-subtle hover:bg-surface-muted"
+              className="p-1 rounded-lg border border-border-subtle hover:bg-surface-muted"
               aria-label="Next day"
             >
               <ChevronRight className="w-4 h-4" />
@@ -521,7 +438,7 @@ export function HabitsPage() {
             }
           />
         ) : (
-          <div className="space-y-2.5">
+          <div className="space-y-1.5">
             {activeHabits.map((h) => {
               const log = logIndex.get(`${h.id}__${selectedDate}`)
               const stats = habitStatsMap.get(h.id)!
@@ -533,7 +450,7 @@ export function HabitsPage() {
                 <div
                   key={h.id}
                   className={cn(
-                    'p-3.5 sm:p-4 rounded-xl border transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-3',
+                    'px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl border transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-2',
                     isDone
                       ? 'bg-emerald-500/8 border-emerald-500/30'
                       : isMissed
@@ -543,46 +460,48 @@ export function HabitsPage() {
                           : 'bg-surface border-border-subtle hover:border-border-strong',
                   )}
                 >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <motion.button
                       whileTap={{ scale: 0.88 }}
                       onClick={() =>
                         void setStatus(h, selectedDate, isDone ? 'clear' : 'completed')
                       }
                       className={cn(
-                        'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-all border',
+                        'w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-all border',
                         isDone
-                          ? 'bg-emerald-500 border-emerald-500 text-white shadow-sm'
+                          ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs'
                           : 'bg-surface-muted border-border-subtle hover:border-emerald-500',
                       )}
                       aria-label={`Toggle ${h.name}`}
                     >
                       {isDone ? (
-                        <Check className="w-5 h-5 stroke-[2.5]" />
+                        <Check className="w-4 h-4 stroke-[2.5]" />
                       ) : (
-                        <IconByName name={h.icon} className="w-4 h-4" style={{ color: h.color }} />
+                        <IconByName name={h.icon} className="w-3.5 h-3.5" style={{ color: h.color }} />
                       )}
                     </motion.button>
                     <div
                       onClick={() => setSelectedHabitId(h.id)}
-                      className="min-w-0 flex-1 cursor-pointer"
+                      className="min-w-0 flex-1 cursor-pointer flex items-center gap-2 flex-wrap"
                     >
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold text-sm text-text-primary hover:text-accent transition-colors">
-                          {h.name}
+                      <span className="font-semibold text-[13.5px] text-text-primary hover:text-accent transition-colors leading-tight">
+                        {h.name}
+                      </span>
+                      {h.targetValue && h.targetUnit && (
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface-muted text-text-secondary leading-none">
+                          {h.targetValue} {h.targetUnit}
                         </span>
-                        {h.targetValue && h.targetUnit && (
-                          <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-surface-muted text-text-secondary">
-                            {h.targetValue} {h.targetUnit}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-text-muted truncate">{h.description}</p>
+                      )}
+                      {h.description && (
+                        <span className="text-[11px] text-text-muted truncate hidden sm:inline max-w-[260px]">
+                          · {h.description}
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  {/* Last 7 days mini dots */}
-                  <div className="flex items-center gap-4 flex-wrap justify-between lg:justify-end">
+                  {/* Last 7 days mini dots + streak + actions */}
+                  <div className="flex items-center gap-3 flex-wrap justify-between lg:justify-end pl-9 lg:pl-0">
                     <div className="flex items-center gap-1" title="Past 7 days">
                       {stats.last7Days.map((d) => (
                         <button
@@ -590,7 +509,7 @@ export function HabitsPage() {
                           onClick={() => setSelectedDate(d.date)}
                           title={`${d.date}: ${d.status}`}
                           className={cn(
-                            'w-5 h-5 rounded-md text-[9px] font-bold flex items-center justify-center border transition-transform hover:scale-110',
+                            'w-[18px] h-[18px] rounded-[5px] text-[8.5px] font-bold flex items-center justify-center border transition-transform hover:scale-110',
                             d.status === 'completed'
                               ? 'bg-emerald-500 border-emerald-500 text-white'
                               : d.status === 'skipped'
@@ -605,14 +524,14 @@ export function HabitsPage() {
                       ))}
                     </div>
 
-                    <div className="w-24 hidden sm:block">
-                      <div className="flex justify-between text-[10.5px] font-mono mb-0.5">
+                    <div className="w-20 hidden sm:block">
+                      <div className="flex justify-between text-[10px] font-mono mb-0.5 leading-none">
                         <span className="text-amber-600 dark:text-amber-400 font-bold">
-                          🔥 {stats.currentStreak}d
+                          🔥{stats.currentStreak}d
                         </span>
                         <span className="text-text-muted">{stats.consistencyPercent}%</span>
                       </div>
-                      <ProgressBar value={stats.consistencyPercent} color={h.color} height={5} />
+                      <ProgressBar value={stats.consistencyPercent} color={h.color} height={4} />
                     </div>
 
                     <div className="flex items-center gap-1">
@@ -622,7 +541,7 @@ export function HabitsPage() {
                         }
                         title="Mark skipped"
                         className={cn(
-                          'p-1.5 rounded-lg border text-xs transition-colors',
+                          'p-1 rounded-lg border text-xs transition-colors',
                           isSkipped
                             ? 'bg-amber-500 text-white border-amber-500'
                             : 'border-border-subtle text-text-muted hover:text-amber-600 hover:bg-amber-500/10',
@@ -636,7 +555,7 @@ export function HabitsPage() {
                         }
                         title="Mark missed"
                         className={cn(
-                          'p-1.5 rounded-lg border text-xs transition-colors',
+                          'p-1 rounded-lg border text-xs transition-colors',
                           isMissed
                             ? 'bg-rose-500 text-white border-rose-500'
                             : 'border-border-subtle text-text-muted hover:text-rose-600 hover:bg-rose-500/10',
@@ -655,7 +574,7 @@ export function HabitsPage() {
                         }
                         title="Add entry note"
                         className={cn(
-                          'p-1.5 rounded-lg border transition-colors',
+                          'p-1 rounded-lg border transition-colors',
                           log?.note
                             ? 'border-accent/40 text-accent bg-accent-soft'
                             : 'border-border-subtle text-text-muted hover:text-text-primary hover:bg-surface-muted',

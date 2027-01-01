@@ -261,6 +261,70 @@ export interface UserAchievement {
   unlockedAt: string
 }
 
+export type NutritionItemCategory =
+  | 'Breakfast'
+  | 'Lunch'
+  | 'Snacks'
+  | 'Dinner'
+  | 'Whole Food'
+  | 'Drink'
+  | 'Supplement'
+
+export type NutritionMealType =
+  | 'Breakfast'
+  | 'Lunch'
+  | 'Snacks'
+  | 'Dinner'
+  | 'Supplement'
+  | 'General'
+
+export type ElasticLevel = 'none' | 'mini' | 'plus' | 'elite'
+
+export interface NutritionItem {
+  id: string
+  name: string
+  category: NutritionItemCategory
+  defaultQuantity: string
+  sortOrder: number
+  active: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface NutritionLog {
+  id: string
+  itemId?: string // undefined for ad-hoc meal entries
+  logDate: string // YYYY-MM-DD
+  mealType: NutritionMealType
+  foodName: string
+  quantity: string
+  proteinGrams?: number
+  completed: boolean
+  notes: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DailyProgressLog {
+  id: string
+  logDate: string // YYYY-MM-DD
+  wakeUpTime?: string // HH:mm
+  bedTime?: string // HH:mm
+  sleepHours?: number
+  deepworkSessions?: number
+  studyHours?: number
+  trackDistanceKm?: number
+  proteinIntakeG?: number
+  steps?: number
+  elasticStudy?: ElasticLevel
+  elasticActivity?: ElasticLevel
+  elasticDiet?: ElasticLevel
+  elasticSleep?: ElasticLevel
+  notes: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface AppSettings {
   id: 'user_settings'
   profileName: string
@@ -297,6 +361,9 @@ export interface BackupPayload {
     visionItems?: VisionItem[]
     countdowns?: CountdownItem[]
     weeklyReflections?: WeeklyReflection[]
+    nutritionItems?: NutritionItem[]
+    nutritionLogs?: NutritionLog[]
+    dailyProgressLogs?: DailyProgressLog[]
   }
 }
 

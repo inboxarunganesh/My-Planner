@@ -725,7 +725,7 @@ export function DashboardPage() {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {todayStats.activeHabits.map((h) => {
                   const done = habitLogs.some(
                     (l) => l.habitId === h.id && l.date === todayISO && l.status === 'completed',
@@ -737,7 +737,7 @@ export function DashboardPage() {
                       whileTap={{ scale: 0.98 }}
                       onClick={() => void toggleHabitToday(h.id)}
                       className={cn(
-                        'flex items-center gap-3 p-3.5 rounded-2xl border text-left transition-all',
+                        'flex items-center gap-2.5 px-3 py-2 rounded-xl border text-left transition-all',
                         done
                           ? 'bg-[#DAF1DE]/45 dark:bg-[#235347]/35 border-[#235347]/35'
                           : 'bg-surface-muted/45 border-border-subtle hover:border-border-strong',
@@ -745,23 +745,23 @@ export function DashboardPage() {
                     >
                       <div
                         className={cn(
-                          'w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors',
+                          'w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors',
                           done
                             ? 'bg-[#163832] dark:bg-[#8EB69B] text-white dark:text-[#051F20]'
                             : 'bg-surface border border-border-strong',
                         )}
                       >
                         {done ? (
-                          <Check className="w-4 h-4 stroke-[2.5]" />
+                          <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                         ) : (
-                          <IconByName name={h.icon} className="w-4 h-4" style={{ color: h.color }} />
+                          <IconByName name={h.icon} className="w-3.5 h-3.5" style={{ color: h.color }} />
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className={cn('text-[13.5px] font-semibold truncate', done ? 'text-[#0B2B26] dark:text-[#DAF1DE]' : 'text-text-primary')}>
+                        <div className={cn('text-[13px] font-semibold truncate leading-tight', done ? 'text-[#0B2B26] dark:text-[#DAF1DE]' : 'text-text-primary')}>
                           {h.name}
                         </div>
-                        <div className="text-[11px] text-text-muted font-mono">
+                        <div className="text-[10.5px] text-text-muted font-mono leading-tight mt-0.5">
                           {streak}d streak{h.targetValue && h.targetUnit ? ` · ${h.targetValue} ${h.targetUnit}` : ''}
                         </div>
                       </div>

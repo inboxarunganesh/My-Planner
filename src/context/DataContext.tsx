@@ -7,11 +7,14 @@ import {
   removeBirthday,
   removeCategory,
   removeCountdown,
+  removeDailyProgressLog,
   removeEvent,
   removeGoal,
   removeHabit,
   removeHabitLog,
   removeNote,
+  removeNutritionItem,
+  removeNutritionLog,
   removeReminder,
   removeTask,
   removeTransaction,
@@ -20,11 +23,14 @@ import {
   upsertBudget,
   upsertCategory,
   upsertCountdown,
+  upsertDailyProgressLog,
   upsertEvent,
   upsertGoal,
   upsertHabit,
   upsertHabitLog,
   upsertNote,
+  upsertNutritionItem,
+  upsertNutritionLog,
   upsertReminder,
   upsertSettings,
   upsertTask,
@@ -41,10 +47,13 @@ import {
   type CalendarEvent,
   type Category,
   type CountdownItem,
+  type DailyProgressLog,
   type Goal,
   type Habit,
   type HabitLog,
   type Note,
+  type NutritionItem,
+  type NutritionLog,
   type Reminder,
   type Task,
   type Transaction,
@@ -57,6 +66,7 @@ interface DataContextValue {
   loading: boolean
   error: string | null
   phase3Ready: boolean
+  phase4Ready: boolean
   refresh: () => Promise<void>
 
   settings: AppSettings
@@ -75,6 +85,9 @@ interface DataContextValue {
   countdowns: CountdownItem[]
   weeklyReflections: WeeklyReflection[]
   achievements: UserAchievement[]
+  nutritionItems: NutritionItem[]
+  nutritionLogs: NutritionLog[]
+  dailyProgressLogs: DailyProgressLog[]
 
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>
   saveCategory: (cat: Category) => Promise<void>
@@ -104,6 +117,12 @@ interface DataContextValue {
   deleteCountdown: (id: string) => Promise<void>
   saveWeeklyReflection: (wr: WeeklyReflection) => Promise<void>
   unlockAchievement: (badgeKey: string) => Promise<void>
+  saveNutritionItem: (item: NutritionItem) => Promise<NutritionItem>
+  deleteNutritionItem: (id: string) => Promise<void>
+  saveNutritionLog: (log: NutritionLog) => Promise<NutritionLog>
+  deleteNutritionLog: (id: string) => Promise<void>
+  saveDailyProgressLog: (log: DailyProgressLog) => Promise<DailyProgressLog>
+  deleteDailyProgressLog: (id: string) => Promise<void>
   clearAllData: () => Promise<void>
   importBackup: (payload: BackupPayload, mode: 'replace' | 'merge') => Promise<number>
 }
@@ -115,6 +134,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [phase3Ready, setPhase3Ready] = useState(true)
+  const [phase4Ready, setPhase4Ready] = useState(true)
 
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
   const [categories, setCategories] = useState<Category[]>([])
@@ -132,6 +152,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [countdowns, setCountdowns] = useState<CountdownItem[]>([])
   const [weeklyReflections, setWeeklyReflections] = useState<WeeklyReflection[]>([])
   const [achievements, setAchievements] = useState<UserAchievement[]>([])
+  const [nutritionItems, setNutritionItems] = useState<NutritionItem[]>([])
+  const [nutritionLogs, setNutritionLogs] = useState<NutritionLog[]>([])
+  const [dailyProgressLogs, setDailyProgressLogs] = useState<DailyProgressLog[]>([])
 
   const resetLocalState = useCallback(() => {
     setSettings(DEFAULT_SETTINGS)
@@ -150,7 +173,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setCountdowns([])
     setWeeklyReflections([])
     setAchievements([])
+    setNutritionItems([])
+    setNutritionLogs([])
+    setDailyProgressLogs([])
     setPhase3Ready(true)
+    setPhase4Ready(true)
     setError(null)
   }, [])
 
@@ -179,7 +206,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setCountdowns(data.countdowns)
       setWeeklyReflections(data.weeklyReflections)
       setAchievements(data.achievements)
+      setNutritionItems(data.nutritionItems)
+      setNutritionLogs(data.nutritionLogs)
+      setDailyProgressLogs(data.dailyProgressLogs)
       setPhase3Ready(data.phase3Ready)
+      setPhase4Ready(data.phase4Ready)
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to load your cloud data.'
       setError(msg)
@@ -515,6 +546,77 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [requireUser, phase3Ready],
   )
 
+  const saveNutritionItem = useCallback(
+    async (item: NutritionItem) => {
+      const u = requireUser()
+      const saved = await upsertNutritionItem(u.id, item)
+      setNutritionItems((prev) => {
+        const exists = prev.some((x) => x.id === saved.id)
+        const next = exists ? prev.map((x) => (x.id === saved.id ? saved : x)) : [...prev, saved]
+        return next.sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt))
+      })
+      return saved
+    },
+    [requireUser],
+  )
+
+  const deleteNutritionItem = useCallback(
+    async (id: string) => {
+      const u = requireUser()
+      await removeNutritionItem(u.id, id)
+      setNutritionItems((prev) => prev.filter((x) => x.id !== id))
+      setNutritionLogs((prev) => prev.filter((l) => l.itemId !== id))
+    },
+    [requireUser],
+  )
+
+  const saveNutritionLog = useCallback(
+    async (log: NutritionLog) => {
+      const u = requireUser()
+      const saved = await upsertNutritionLog(u.id, log)
+      setNutritionLogs((prev) => {
+        const filtered = prev.filter((x) => {
+          if (saved.itemId && x.itemId === saved.itemId && x.logDate === saved.logDate) return false
+          return x.id !== saved.id
+        })
+        return [saved, ...filtered].sort((a, b) => b.logDate.localeCompare(a.logDate) || a.createdAt.localeCompare(b.createdAt))
+      })
+      return saved
+    },
+    [requireUser],
+  )
+
+  const deleteNutritionLog = useCallback(
+    async (id: string) => {
+      const u = requireUser()
+      await removeNutritionLog(u.id, id)
+      setNutritionLogs((prev) => prev.filter((x) => x.id !== id))
+    },
+    [requireUser],
+  )
+
+  const saveDailyProgressLog = useCallback(
+    async (entry: DailyProgressLog) => {
+      const u = requireUser()
+      const saved = await upsertDailyProgressLog(u.id, entry)
+      setDailyProgressLogs((prev) => {
+        const filtered = prev.filter((x) => x.logDate !== saved.logDate && x.id !== saved.id)
+        return [saved, ...filtered].sort((a, b) => b.logDate.localeCompare(a.logDate))
+      })
+      return saved
+    },
+    [requireUser],
+  )
+
+  const deleteDailyProgressLog = useCallback(
+    async (id: string) => {
+      const u = requireUser()
+      await removeDailyProgressLog(u.id, id)
+      setDailyProgressLogs((prev) => prev.filter((x) => x.id !== id))
+    },
+    [requireUser],
+  )
+
   const clearAllData = useCallback(async () => {
     const u = requireUser()
     await clearAllCloudDataForUser(u.id)
@@ -532,6 +634,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setCountdowns([])
     setWeeklyReflections([])
     setAchievements([])
+    setNutritionItems([])
+    setNutritionLogs([])
+    setDailyProgressLogs([])
   }, [requireUser])
 
   const importBackup = useCallback(
@@ -615,11 +720,30 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           count += 1
         }
       }
+      if (phase4Ready) {
+        const niIdMap = new Map<string, string>()
+        for (const ni of d.nutritionItems ?? []) {
+          const saved = await upsertNutritionItem(u.id, ni)
+          niIdMap.set(ni.id, saved.id)
+          count += 1
+        }
+        for (const nl of d.nutritionLogs ?? []) {
+          await upsertNutritionLog(u.id, {
+            ...nl,
+            itemId: nl.itemId ? niIdMap.get(nl.itemId) ?? nl.itemId : undefined,
+          })
+          count += 1
+        }
+        for (const dp of d.dailyProgressLogs ?? []) {
+          await upsertDailyProgressLog(u.id, dp)
+          count += 1
+        }
+      }
 
       await refresh()
       return count
     },
-    [requireUser, refresh, phase3Ready],
+    [requireUser, refresh, phase3Ready, phase4Ready],
   )
 
   const value = useMemo<DataContextValue>(
@@ -627,6 +751,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       loading,
       error,
       phase3Ready,
+      phase4Ready,
       refresh,
       settings,
       categories,
@@ -644,6 +769,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       countdowns,
       weeklyReflections,
       achievements,
+      nutritionItems,
+      nutritionLogs,
+      dailyProgressLogs,
       updateSettings,
       saveCategory,
       deleteCategory,
@@ -672,6 +800,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       deleteCountdown,
       saveWeeklyReflection,
       unlockAchievement,
+      saveNutritionItem,
+      deleteNutritionItem,
+      saveNutritionLog,
+      deleteNutritionLog,
+      saveDailyProgressLog,
+      deleteDailyProgressLog,
       clearAllData,
       importBackup,
     }),
@@ -679,6 +813,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       loading,
       error,
       phase3Ready,
+      phase4Ready,
       refresh,
       settings,
       categories,
@@ -696,6 +831,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       countdowns,
       weeklyReflections,
       achievements,
+      nutritionItems,
+      nutritionLogs,
+      dailyProgressLogs,
       updateSettings,
       saveCategory,
       deleteCategory,
@@ -724,6 +862,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       deleteCountdown,
       saveWeeklyReflection,
       unlockAchievement,
+      saveNutritionItem,
+      deleteNutritionItem,
+      saveNutritionLog,
+      deleteNutritionLog,
+      saveDailyProgressLog,
+      deleteDailyProgressLog,
       clearAllData,
       importBackup,
     ],

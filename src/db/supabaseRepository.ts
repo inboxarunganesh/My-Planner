@@ -7,11 +7,14 @@ import {
   type CalendarEvent,
   type Category,
   type CountdownItem,
+  type DailyProgressLog,
   type Goal,
   type Habit,
   type HabitLog,
   type Milestone,
   type Note,
+  type NutritionItem,
+  type NutritionLog,
   type Reminder,
   type Subtask,
   type Task,
@@ -61,7 +64,11 @@ export interface AllUserData {
   countdowns: CountdownItem[]
   weeklyReflections: WeeklyReflection[]
   achievements: UserAchievement[]
+  nutritionItems: NutritionItem[]
+  nutritionLogs: NutritionLog[]
+  dailyProgressLogs: DailyProgressLog[]
   phase3Ready: boolean
+  phase4Ready: boolean
 }
 
 export async function fetchAllUserData(userId: string): Promise<AllUserData> {
@@ -401,6 +408,74 @@ export async function fetchAllUserData(userId: string): Promise<AllUserData> {
     unlockedAt: r.unlocked_at,
   }))
 
+  // Phase 4 optional tables (gracefully handle before Migration 4 is executed)
+  const [niRes, nlRes, dpRes] = await Promise.all([
+    supabase
+      .from('nutrition_items')
+      .select('*')
+      .eq('user_id', userId)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('nutrition_logs')
+      .select('*')
+      .eq('user_id', userId)
+      .order('log_date', { ascending: false })
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('daily_progress_logs')
+      .select('*')
+      .eq('user_id', userId)
+      .order('log_date', { ascending: false }),
+  ])
+
+  const phase4Ready = !niRes.error && !nlRes.error && !dpRes.error
+
+  const nutritionItems: NutritionItem[] = (niRes.data ?? []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    category: r.category,
+    defaultQuantity: r.default_quantity ?? '',
+    sortOrder: r.sort_order ?? 0,
+    active: Boolean(r.active),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }))
+
+  const nutritionLogs: NutritionLog[] = (nlRes.data ?? []).map((r) => ({
+    id: r.id,
+    itemId: r.item_id ?? undefined,
+    logDate: r.log_date,
+    mealType: r.meal_type,
+    foodName: r.food_name,
+    quantity: r.quantity ?? '',
+    proteinGrams: r.protein_grams !== null && r.protein_grams !== undefined ? Number(r.protein_grams) : undefined,
+    completed: Boolean(r.completed),
+    notes: r.notes ?? '',
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }))
+
+  const dailyProgressLogs: DailyProgressLog[] = (dpRes.data ?? []).map((r) => ({
+    id: r.id,
+    logDate: r.log_date,
+    wakeUpTime: normTime(r.wake_up_time),
+    bedTime: normTime(r.bed_time),
+    sleepHours: r.sleep_hours !== null && r.sleep_hours !== undefined ? Number(r.sleep_hours) : undefined,
+    deepworkSessions: r.deepwork_sessions !== null && r.deepwork_sessions !== undefined ? Number(r.deepwork_sessions) : undefined,
+    studyHours: r.study_hours !== null && r.study_hours !== undefined ? Number(r.study_hours) : undefined,
+    trackDistanceKm: r.track_distance_km !== null && r.track_distance_km !== undefined ? Number(r.track_distance_km) : undefined,
+    proteinIntakeG: r.protein_intake_g !== null && r.protein_intake_g !== undefined ? Number(r.protein_intake_g) : undefined,
+    steps: r.steps !== null && r.steps !== undefined ? Number(r.steps) : undefined,
+    elasticStudy: r.elastic_study ?? undefined,
+    elasticActivity: r.elastic_activity ?? undefined,
+    elasticDiet: r.elastic_diet ?? undefined,
+    elasticSleep: r.elastic_sleep ?? undefined,
+    notes: r.notes ?? '',
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }))
+
   return {
     settings,
     categories,
@@ -418,7 +493,11 @@ export async function fetchAllUserData(userId: string): Promise<AllUserData> {
     countdowns,
     weeklyReflections,
     achievements,
+    nutritionItems,
+    nutritionLogs,
+    dailyProgressLogs,
     phase3Ready,
+    phase4Ready,
   }
 }
 
@@ -1244,6 +1323,199 @@ export async function recordAchievementUnlock(
   }
 }
 
+export async function upsertNutritionItem(
+  userId: string,
+  item: NutritionItem,
+): Promise<NutritionItem> {
+  const { data, error } = await supabase
+    .from('nutrition_items')
+    .upsert(
+      {
+        id: isUuid(item.id) ? item.id : newUuid(),
+        user_id: userId,
+        name: item.name.trim(),
+        category: item.category,
+        default_quantity: item.defaultQuantity ?? '',
+        sort_order: item.sortOrder ?? 0,
+        active: item.active,
+      },
+      { onConflict: 'id' },
+    )
+    .select()
+    .single()
+  if (error) throw new Error(error.message)
+  return {
+    id: data.id,
+    name: data.name,
+    category: data.category,
+    defaultQuantity: data.default_quantity ?? '',
+    sortOrder: data.sort_order ?? 0,
+    active: Boolean(data.active),
+    createdAt: data.created_at,
+    updatedAt: data.updated_at,
+  }
+}
+
+export async function removeNutritionItem(userId: string, id: string): Promise<void> {
+  const { error } = await supabase
+    .from('nutrition_items')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', userId)
+  if (error) throw new Error(error.message)
+}
+
+export async function upsertNutritionLog(
+  userId: string,
+  log: NutritionLog,
+): Promise<NutritionLog> {
+  const payload = {
+    id: isUuid(log.id) ? log.id : newUuid(),
+    user_id: userId,
+    item_id: isUuid(log.itemId) ? log.itemId : null,
+    log_date: log.logDate,
+    meal_type: log.mealType,
+    food_name: log.foodName.trim(),
+    quantity: log.quantity ?? '',
+    protein_grams: log.proteinGrams ?? null,
+    completed: log.completed,
+    notes: log.notes ?? '',
+  }
+
+  let data
+  let error
+
+  if (payload.item_id) {
+    // Upsert by unique checklist item + date to prevent duplicate daily rows
+    const existingRes = await supabase
+      .from('nutrition_logs')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('item_id', payload.item_id)
+      .eq('log_date', payload.log_date)
+      .maybeSingle()
+
+    if (existingRes.data?.id) {
+      const upd = await supabase
+        .from('nutrition_logs')
+        .update({
+          meal_type: payload.meal_type,
+          food_name: payload.food_name,
+          quantity: payload.quantity,
+          protein_grams: payload.protein_grams,
+          completed: payload.completed,
+          notes: payload.notes,
+        })
+        .eq('id', existingRes.data.id)
+        .eq('user_id', userId)
+        .select()
+        .single()
+      data = upd.data
+      error = upd.error
+    } else {
+      const ins = await supabase
+        .from('nutrition_logs')
+        .insert(payload)
+        .select()
+        .single()
+      data = ins.data
+      error = ins.error
+    }
+  } else {
+    const res = await supabase
+      .from('nutrition_logs')
+      .upsert(payload, { onConflict: 'id' })
+      .select()
+      .single()
+    data = res.data
+    error = res.error
+  }
+
+  if (error || !data) throw new Error(error?.message || 'Failed to save nutrition log')
+  return {
+    id: data.id,
+    itemId: data.item_id ?? undefined,
+    logDate: data.log_date,
+    mealType: data.meal_type,
+    foodName: data.food_name,
+    quantity: data.quantity ?? '',
+    proteinGrams: data.protein_grams !== null && data.protein_grams !== undefined ? Number(data.protein_grams) : undefined,
+    completed: Boolean(data.completed),
+    notes: data.notes ?? '',
+    createdAt: data.created_at,
+    updatedAt: data.updated_at,
+  }
+}
+
+export async function removeNutritionLog(userId: string, id: string): Promise<void> {
+  const { error } = await supabase
+    .from('nutrition_logs')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', userId)
+  if (error) throw new Error(error.message)
+}
+
+export async function upsertDailyProgressLog(
+  userId: string,
+  entry: DailyProgressLog,
+): Promise<DailyProgressLog> {
+  const { data, error } = await supabase
+    .from('daily_progress_logs')
+    .upsert(
+      {
+        id: isUuid(entry.id) ? entry.id : newUuid(),
+        user_id: userId,
+        log_date: entry.logDate,
+        wake_up_time: entry.wakeUpTime ?? null,
+        bed_time: entry.bedTime ?? null,
+        sleep_hours: entry.sleepHours ?? null,
+        deepwork_sessions: entry.deepworkSessions ?? null,
+        study_hours: entry.studyHours ?? null,
+        track_distance_km: entry.trackDistanceKm ?? null,
+        protein_intake_g: entry.proteinIntakeG ?? null,
+        steps: entry.steps ?? null,
+        elastic_study: entry.elasticStudy ?? null,
+        elastic_activity: entry.elasticActivity ?? null,
+        elastic_diet: entry.elasticDiet ?? null,
+        elastic_sleep: entry.elasticSleep ?? null,
+        notes: entry.notes ?? '',
+      },
+      { onConflict: 'user_id,log_date' },
+    )
+    .select()
+    .single()
+  if (error) throw new Error(error.message)
+  return {
+    id: data.id,
+    logDate: data.log_date,
+    wakeUpTime: normTime(data.wake_up_time),
+    bedTime: normTime(data.bed_time),
+    sleepHours: data.sleep_hours !== null && data.sleep_hours !== undefined ? Number(data.sleep_hours) : undefined,
+    deepworkSessions: data.deepwork_sessions !== null && data.deepwork_sessions !== undefined ? Number(data.deepwork_sessions) : undefined,
+    studyHours: data.study_hours !== null && data.study_hours !== undefined ? Number(data.study_hours) : undefined,
+    trackDistanceKm: data.track_distance_km !== null && data.track_distance_km !== undefined ? Number(data.track_distance_km) : undefined,
+    proteinIntakeG: data.protein_intake_g !== null && data.protein_intake_g !== undefined ? Number(data.protein_intake_g) : undefined,
+    steps: data.steps !== null && data.steps !== undefined ? Number(data.steps) : undefined,
+    elasticStudy: data.elastic_study ?? undefined,
+    elasticActivity: data.elastic_activity ?? undefined,
+    elasticDiet: data.elastic_diet ?? undefined,
+    elasticSleep: data.elastic_sleep ?? undefined,
+    notes: data.notes ?? '',
+    createdAt: data.created_at,
+    updatedAt: data.updated_at,
+  }
+}
+
+export async function removeDailyProgressLog(userId: string, id: string): Promise<void> {
+  const { error } = await supabase
+    .from('daily_progress_logs')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', userId)
+  if (error) throw new Error(error.message)
+}
+
 export async function clearAllCloudDataForUser(userId: string): Promise<void> {
   // Delete child tables / dependent tables safely scoped strictly to userId
   const tables = [
@@ -1265,8 +1537,16 @@ export async function clearAllCloudDataForUser(userId: string): Promise<void> {
     const { error } = await supabase.from(tbl).delete().eq('user_id', userId)
     if (error) throw new Error(error.message)
   }
-  // Optional Phase 3 tables
-  for (const tbl of ['vision_items', 'countdowns', 'weekly_reflections', 'user_achievements']) {
+  // Optional Phase 3 & Phase 4 tables
+  for (const tbl of [
+    'vision_items',
+    'countdowns',
+    'weekly_reflections',
+    'user_achievements',
+    'nutrition_logs',
+    'nutrition_items',
+    'daily_progress_logs',
+  ]) {
     await supabase.from(tbl).delete().eq('user_id', userId)
   }
 }

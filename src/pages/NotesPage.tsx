@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { addDays, endOfMonth, endOfWeek, format, parseISO, startOfMonth, startOfWeek } from 'date-fns'
 import {
+  Activity,
   Bold,
   BookOpenText,
   CalendarDays,
@@ -17,6 +19,7 @@ import {
   Sparkles,
   Trash2,
   Underline,
+  Utensils,
 } from 'lucide-react'
 import { newUuid } from '../db/supabaseRepository'
 import { usePlannerData } from '../context/DataContext'
@@ -25,6 +28,8 @@ import type { DailyReflection, MoodType, Note } from '../types/models'
 import { formatDateDisplay } from '../utils/dates'
 import { EmptyState, PageTransition } from '../components/ui/MotionPrimitives'
 import { DatePicker } from '../components/ui/DatePicker'
+import { NutritionLogTab } from '../components/journal/NutritionLogTab'
+import { DailyProgressTab } from '../components/journal/DailyProgressTab'
 import { cn } from '../utils/cn'
 
 const MOODS: Array<{ id: MoodType; label: string; emoji: string }> = [
@@ -43,9 +48,21 @@ const EMPTY_REFLECTION: DailyReflection = {
   tomorrowFocus: '',
 }
 
+type JournalTab = 'journal' | 'nutrition' | 'progress'
+
 export function NotesPage() {
   const { settings, todayISO, toast, confirm } = useApp()
   const { notes, saveNote, deleteNote } = usePlannerData()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialTab = (searchParams.get('tab') as JournalTab) || 'journal'
+  const [activeTab, setActiveTab] = useState<JournalTab>(
+    ['journal', 'nutrition', 'progress'].includes(initialTab) ? initialTab : 'journal',
+  )
+
+  function switchTab(next: JournalTab) {
+    setActiveTab(next)
+    setSearchParams(next === 'journal' ? {} : { tab: next }, { replace: true })
+  }
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
@@ -236,25 +253,63 @@ export function NotesPage() {
             Notes &amp; Journal
           </h1>
           <p className="text-xs sm:text-sm text-text-secondary">
-            Capture thoughts, rich notes, and daily reflections throughout 2027.
+            Reflections, daily nutrition log, and mind–body progress tracking.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => setShowCalendarHistory((v) => !v)}
-            className={cn('btn-secondary text-xs', showCalendarHistory && 'border-accent text-accent')}
-          >
-            <CalendarDays className="w-3.5 h-3.5" /> Journal History
-          </button>
-          <button onClick={() => void createNew('note')} className="btn-secondary text-xs">
-            <Plus className="w-3.5 h-3.5" /> Quick Note
-          </button>
-          <button onClick={() => void createNew('journal')} className="btn-primary text-xs">
-            <Sparkles className="w-3.5 h-3.5" /> Daily Journal
-          </button>
-        </div>
+
+        {activeTab === 'journal' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setShowCalendarHistory((v) => !v)}
+              className={cn('btn-secondary text-xs', showCalendarHistory && 'border-accent text-accent')}
+            >
+              <CalendarDays className="w-3.5 h-3.5" /> Journal History
+            </button>
+            <button onClick={() => void createNew('note')} className="btn-secondary text-xs">
+              <Plus className="w-3.5 h-3.5" /> Quick Note
+            </button>
+            <button onClick={() => void createNew('journal')} className="btn-primary text-xs">
+              <Sparkles className="w-3.5 h-3.5" /> Daily Journal
+            </button>
+          </div>
+        )}
       </div>
 
+      {/* Section Tabs: Journal & Notes | Nutrition Log | Daily Progress */}
+      <div className="inline-flex flex-wrap p-1 rounded-2xl bg-surface-muted border border-border-subtle gap-1">
+        {(
+          [
+            { id: 'journal', label: 'Journal & Notes', icon: BookOpenText },
+            { id: 'nutrition', label: 'Nutrition Log', icon: Utensils },
+            { id: 'progress', label: 'Daily Progress', icon: Activity },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon
+          const active = activeTab === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => switchTab(tab.id)}
+              className={cn(
+                'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all',
+                active
+                  ? 'bg-[#163832] dark:bg-[#8EB69B] text-white dark:text-[#051F20] shadow-xs'
+                  : 'text-text-secondary hover:text-text-primary hover:bg-surface/60',
+              )}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      {activeTab === 'nutrition' && <NutritionLogTab />}
+      {activeTab === 'progress' && <DailyProgressTab />}
+
+      {activeTab === 'journal' && (
+      <>
       {/* Calendar Journal History Strip */}
       {showCalendarHistory && (
         <div className="card p-4">
@@ -556,6 +611,8 @@ export function NotesPage() {
           )}
         </div>
       </div>
+      </>
+      )}
     </PageTransition>
   )
 }
